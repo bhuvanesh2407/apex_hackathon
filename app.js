@@ -25,6 +25,7 @@ const S = {
   helpful: new Set(saved0.helpful || []),
   comments: saved0.comments || {},
   userParts: saved0.userParts || [],
+  country: saved0.country || null,
   muted: true,
   feed: 'foryou',
   custom: null,
@@ -32,11 +33,44 @@ const S = {
 };
 const persist = () => localStorage.setItem(KEY, JSON.stringify({
   profile: S.profile, liked: [...S.liked], saved: [...S.saved], following: [...S.following],
-  rsvp: [...S.rsvp], helpful: [...S.helpful], comments: S.comments, userParts: S.userParts,
+  rsvp: [...S.rsvp], helpful: [...S.helpful], comments: S.comments, userParts: S.userParts, country: S.country,
 }));
 
 let VIDEOS = [], EVENTS = [], PARTS = [];
 const byId = id => VIDEOS.find(v => v.id === id);
+
+/* ---------- country ---------- */
+const TZ_CC = {'Asia/Dubai':'AE','Asia/Muscat':'OM','Asia/Riyadh':'SA','Asia/Qatar':'QA','Asia/Kuwait':'KW','Asia/Bahrain':'BH','Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Tokyo':'JP','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Asia/Jakarta':'ID','Asia/Bangkok':'TH','Asia/Hong_Kong':'HK','Asia/Shanghai':'CN','Asia/Manila':'PH','Asia/Karachi':'PK','Asia/Istanbul':'TR','Europe/Istanbul':'TR','Asia/Jerusalem':'IL','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Lagos':'NG','Europe/London':'GB','Europe/Dublin':'IE','Europe/Berlin':'DE','Europe/Paris':'FR','Europe/Monaco':'MC','Europe/Rome':'IT','Europe/Madrid':'ES','Europe/Amsterdam':'NL','Europe/Brussels':'BE','Europe/Zurich':'CH','Europe/Vienna':'AT','Europe/Stockholm':'SE','Europe/Oslo':'NO','Europe/Copenhagen':'DK','Europe/Helsinki':'FI','Europe/Warsaw':'PL','Europe/Prague':'CZ','Europe/Lisbon':'PT','Europe/Athens':'GR','Europe/Moscow':'RU','Australia/Sydney':'AU','Australia/Melbourne':'AU','Australia/Brisbane':'AU','Australia/Perth':'AU','Australia/Adelaide':'AU','Pacific/Auckland':'NZ','America/Toronto':'CA','America/Vancouver':'CA','America/Montreal':'CA','America/Edmonton':'CA','America/Winnipeg':'CA','America/Halifax':'CA','America/Mexico_City':'MX','America/Sao_Paulo':'BR','America/Argentina/Buenos_Aires':'AR','America/Bogota':'CO','America/Santiago':'CL','America/Lima':'PE'};
+const REGIONS = [['AE','SA','QA','KW','BH','OM'], ['GB','IE','DE','FR','MC','IT','ES','NL','BE','CH','AT','SE','NO','DK','FI','PL','CZ','PT','GR'], ['US','CA','MX'], ['JP','KR','SG','MY','ID','TH','HK','CN','PH','IN','AU','NZ'], ['BR','AR','CO','CL','PE','MX']];
+function detectCountry() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  if (TZ_CC[tz]) return TZ_CC[tz];
+  if (tz.startsWith('America/')) return 'US';
+  const lang = (navigator.languages || [navigator.language || '']).map(l => l.split('-')[1]).find(Boolean);
+  return lang ? lang.toUpperCase() : 'US';
+}
+const flag = cc => cc ? [...cc.toUpperCase()].map(c => String.fromCodePoint(127397 + c.charCodeAt(0))).join('') : '🌍';
+let regionNames; try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { regionNames = { of: c => c }; }
+const SHORT = { AE: 'UAE', US: 'USA', GB: 'UK', SA: 'Saudi', KR: 'Korea' };
+const countryName = cc => SHORT[cc] || regionNames.of(cc) || cc;
+const countryLong = cc => regionNames.of(cc) || cc;
+function localList(cc) {
+  const own = VIDEOS.filter(v => v.countries?.includes(cc));
+  if (own.length >= 12) return { list: own, own: own.length, near: 0 };
+  const reg = REGIONS.find(r => r.includes(cc)) || [];
+  const near = VIDEOS.filter(v => !v.countries?.includes(cc) && v.countries?.some(c => reg.includes(c)));
+  return { list: own.concat(near), own: own.length, near: near.length };
+}
+
+/* ---------- engagement ---------- */
+const hotScore = v => (v.er || 0) * Math.log10(Math.max(v.views, 10)) + (v.views >= 1e6 ? 6 : 0);
+let HOT_RANK = new Map();
+function computeHot() {
+  const ranked = [...VIDEOS].filter(v => v.views >= 50000).sort((a, b) => hotScore(b) - hotScore(a));
+  HOT_RANK = new Map(ranked.slice(0, Math.ceil(VIDEOS.length * 0.12)).map((v, i) => [v.id, i + 1]));
+}
+const isHot = v => HOT_RANK.has(v.id);
+const statDate = d => { try { return new Date(d).toLocaleDateString('en', { day: 'numeric', month: 'short' }); } catch { return d; } };
 
 /* ---------- toast ---------- */
 let toastT;
@@ -97,11 +131,36 @@ function seededShuffle(arr) {
   const a = arr.map((v, i) => ({ v, k: i + Math.random() * 18 }));
   return a.sort((x, y) => x.k - y.k).map(x => x.v);
 }
+function hotFirst(list) {
+  // high-engagement videos lead and keep coming back every few swipes
+  const hot = seededShuffle(list.filter(isHot).sort((a, b) => HOT_RANK.get(a.id) - HOT_RANK.get(b.id)));
+  const rest = seededShuffle(list.filter(v => !isHot(v)));
+  const out = [];
+  while (hot.length || rest.length) {
+    if (hot.length) out.push(hot.shift());
+    for (let i = 0; i < 2 && rest.length; i++) out.push(rest.shift());
+  }
+  return out;
+}
 function listFor(feed) {
-  if (feed === 'following') return VIDEOS.filter(v => S.following.has(v.handle));
-  if (feed === 'installs') return seededShuffle(VIDEOS.filter(v => v.cats.includes('installs')));
-  if (feed === 'gcc') return seededShuffle(VIDEOS.filter(v => v.cats.includes('gcc')));
-  return seededShuffle(VIDEOS);
+  if (feed === 'following') return VIDEOS.filter(v => S.following.has(v.handle)).sort((a, b) => (b.published || '').localeCompare(a.published || ''));
+  if (feed === 'local') return hotFirst(localList(S.country).list);
+  if (feed === 'installs') return hotFirst(VIDEOS.filter(v => v.cats.includes('installs')));
+  return hotFirst(VIDEOS);
+}
+function updateLocalTab() {
+  $('#local-flag').textContent = flag(S.country) + ' ';
+  $('#local-name').textContent = countryName(S.country);
+}
+function openCountryPicker() {
+  const counts = {};
+  VIDEOS.forEach(v => (v.countries || []).forEach(c => counts[c] = (counts[c] || 0) + 1));
+  const list = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  if (!list.includes(S.country)) list.unshift(S.country);
+  openSheet(`
+    <div class="sheet-h"><span>Your local feed</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">We picked ${flag(detectCountry())} ${esc(countryLong(detectCountry()))} from your device. Choose another country to see its Porsche community.</p>
+    <div class="space-y-1">${list.map(c => `<button class="country-row ${c === S.country ? 'on' : ''}" data-action="set-country" data-cc="${c}"><span class="text-2xl">${flag(c)}</span><span class="flex-1 text-left font-semibold">${esc(countryLong(c))}</span><span class="text-xs text-zinc-500">${counts[c] || 0} videos</span>${c === S.country ? ic('check', 'text-[#ff2d45]') : ''}</button>`).join('')}</div>`);
 }
 
 function loadFeed(list, startId) {
@@ -113,6 +172,10 @@ function loadFeed(list, startId) {
     icons(); return;
   }
   let startIdx = startId ? Math.max(0, list.findIndex(v => v.id === startId)) : 0;
+  if (S.feed === 'local' && !S.custom) {
+    const l = localList(S.country);
+    toast(l.own ? `${flag(S.country)} ${l.own} videos from ${countryName(S.country)}${l.near ? ` + ${l.near} nearby` : ''}` : `${flag(S.country)} Showing Porsche videos near ${countryName(S.country)}`);
+  }
   appendCards(Math.max(BATCH, startIdx + 3));
   if (startIdx) requestAnimationFrame(() => { feed.scrollTop = startIdx * feed.clientHeight; });
 }
@@ -160,21 +223,53 @@ function cardEl(v, i) {
         <img src="${esc(v.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
         <span class="plus">${ic(fol ? 'check' : 'plus')}</span>
       </div>
-      <button class="rbtn ${liked ? 'liked' : ''}" data-action="like" data-id="${v.id}"><span class="ic">${ic('heart')}</span><span class="n">${fmt(v.likes + (liked ? 1 : 0))}</span></button>
-      <button class="rbtn" data-action="comments" data-id="${v.id}"><span class="ic">${ic('message-circle')}</span><span>${fmt(v.comments + (S.comments[v.id]?.length || 0))}</span></button>
+      <button class="rbtn ${liked ? 'liked' : ''}" data-action="like" data-id="${v.id}"><span class="ic">${ic('heart')}</span><span class="n">${fmt(v.likes)}</span></button>
+      <button class="rbtn" data-action="comments" data-id="${v.id}"><span class="ic">${ic('message-circle')}</span><span>${fmt(v.comments)}</span></button>
       <button class="rbtn ${sv ? 'saved' : ''}" data-action="save" data-id="${v.id}"><span class="ic">${ic('bookmark')}</span><span>${sv ? 'Saved' : 'Save'}</span></button>
       <button class="rbtn" data-action="share" data-id="${v.id}"><span class="ic">${ic('send')}</span><span>${v.shares ? fmt(v.shares) : 'Share'}</span></button>
-      <div class="disc"><img src="${esc(v.avatar)}" alt="" referrerpolicy="no-referrer" /></div>
+      <button class="src-badge" data-action="stats" data-id="${v.id}" aria-label="${PLATFORM[v.platform]} stats">${platLogo(v.platform)}<span>stats</span></button>
     </div>
     <div class="meta">
-      <div class="who"><span data-action="creator" data-handle="${esc(v.handle)}">@${esc(v.handle)}</span>${v.cats.includes('installs') ? '<span class="badge">INSTALL</span>' : ''}${v.cats.includes('gcc') ? '<span class="badge">GCC</span>' : ''}</div>
+      ${isHot(v) ? `<button class="hot-pill" data-action="stats" data-id="${v.id}">🔥 ${HOT_RANK.get(v.id) <= 10 ? `#${HOT_RANK.get(v.id)} Trending` : 'Trending'} <span>${v.er}% engagement</span></button>` : ''}
+      <div class="who"><span data-action="creator" data-handle="${esc(v.handle)}">@${esc(v.handle)}</span>${v.verified ? `<span class="vbadge">${ic('badge-check')}</span>` : ''}${v.cats.includes('installs') ? '<span class="badge">INSTALL</span>' : ''}${(v.countries || []).slice(0, 1).map(c => `<span class="badge">${flag(c)} ${esc(countryName(c))}</span>`).join('')}</div>
       <div class="cap" data-action="expand">${cap}</div>
       <div class="tags">${v.hashtags.slice(0, 4).map(h => `<span data-action="tag" data-tag="${esc(h)}">${esc(h)}</span>`).join('')}</div>
-      <a class="src" href="${sourceUrl(v)}" target="_blank" rel="noopener">${ic(v.platform === 'youtube' ? 'youtube' : 'music-2')}<span>${PLATFORM[v.platform]} · ${fmt(v.views)} views · ${esc(v.name)}</span>${ic('arrow-up-right')}</a>
+      <button class="src" data-action="stats" data-id="${v.id}">${platLogo(v.platform)}<span><b>${fmt(v.views)}</b> views on ${PLATFORM[v.platform]} · ${v.live ? 'live ' : ''}${statDate(v.statsAt)}</span>${ic('chevron-right')}</button>
       ${chips.length ? `<div class="chiprow">${chips.join('')}</div>` : ''}
     </div>
     <div class="progress"><i></i></div>`;
   return el;
+}
+
+const platLogo = p => p === 'youtube'
+  ? '<svg class="plat" viewBox="0 0 24 24"><path fill="#ff0033" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .6 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8z"/><path fill="#fff" d="m9.7 15.1 5.8-3.1-5.8-3.1z"/></svg>'
+  : '<svg class="plat" viewBox="0 0 24 24"><path fill="#25F4EE" d="M9.4 9.6v-1a7.6 7.6 0 0 0-1-.1 6.4 6.4 0 1 0 3.7 11.7 6.4 6.4 0 0 1-2.7-10.6z"/><path fill="#FE2C55" d="M9.6 20.8a2.9 2.9 0 0 0 2.9-2.8V3.2h2.7a5 5 0 0 1-.1-1h-3.7v14.8a2.9 2.9 0 0 1-4.3 2.5 2.9 2.9 0 0 0 2.5 1.3zM20.4 8V7a5 5 0 0 1-2.8-.8A5.1 5.1 0 0 0 20.4 8z"/><path fill="#fff" d="M17.6 6.2a5 5 0 0 1-1.3-3.4h-1a5.1 5.1 0 0 0 2.3 3.4zM8.4 13.5a2.9 2.9 0 0 0-1.3 5.5 2.9 2.9 0 0 1 2.3-4.6 2.9 2.9 0 0 1 .9.1V10.6a6.4 6.4 0 0 0-.9-.1h-.1v2.9a2.9 2.9 0 0 0-.9.1zM20.4 8v2.8a8.2 8.2 0 0 1-4.8-1.5v6.7a6.4 6.4 0 0 1-10 5.2 6.4 6.4 0 0 0 11-4.4V10.1a8.2 8.2 0 0 0 4.8 1.5V8.1a4.9 4.9 0 0 1-1-.1z"/></svg>';
+
+function openStats(id) {
+  const v = byId(id), plat = PLATFORM[v.platform];
+  const apexComments = (S.comments[id] || []).length;
+  const cell = (label, val, icn) => `<div class="stat-cell"><div class="stat-ic">${ic(icn)}</div><b>${val}</b><span>${label}</span></div>`;
+  openSheet(`
+    <div class="sheet-h"><span class="flex items-center gap-2">${platLogo(v.platform)} ${plat} stats</span><button data-action="close-sheet">${ic('x')}</button></div>
+    ${isHot(v) ? `<div class="hot-banner">🔥 <b>${HOT_RANK.get(v.id) <= 10 ? '#' + HOT_RANK.get(v.id) + ' trending on APEX' : 'Trending on APEX'}</b><span>${v.er}% of viewers liked, commented or shared</span></div>` : ''}
+    <div class="stat-grid">
+      ${cell('Views', fmt(v.views), 'play')}
+      ${cell('Likes', fmt(v.likes), 'heart')}
+      ${cell('Comments', fmt(v.comments), 'message-circle')}
+      ${cell('Shares', v.shares != null ? fmt(v.shares) : '—', 'send')}
+      ${cell('Engagement', v.er + '%', 'trending-up')}
+      ${cell('Followers', fmt(v.followers), 'users')}
+    </div>
+    <p class="text-[11px] text-zinc-500 mt-3 flex items-center gap-1">${ic('refresh-cw', '!w-3 !h-3')} ${v.live ? 'Fetched live from ' + plat : 'From ' + plat} on ${statDate(v.statsAt)} via Oriane. Counts on ${plat} keep changing.</p>
+    <div class="mt-4 pt-4 border-t border-white/10">
+      <div class="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">APEX community</div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="card p-3"><b>${S.liked.has(id) ? 1 : 0}</b><div class="text-[11px] text-zinc-400">Your like</div></div>
+        <div class="card p-3"><b>${S.saved.has(id) ? 1 : 0}</b><div class="text-[11px] text-zinc-400">Saved</div></div>
+        <div class="card p-3"><b>${apexComments}</b><div class="text-[11px] text-zinc-400">Comments</div></div>
+      </div>
+    </div>
+    <a class="pill-btn white w-full justify-center h-11 mt-4" href="${sourceUrl(v)}" target="_blank" rel="noopener">${ic('external-link')} Open on ${plat}</a>`);
 }
 
 /* player control */
@@ -305,12 +400,14 @@ function burst(card, x, y) {
 function toggleLike(id) {
   S.liked.has(id) ? S.liked.delete(id) : S.liked.add(id); persist();
   const v = byId(id);
-  $$(`.rbtn[data-action="like"][data-id="${id}"]`).forEach(b => { b.classList.toggle('liked', S.liked.has(id)); $('.n', b).textContent = fmt(v.likes + (S.liked.has(id) ? 1 : 0)); });
+  $$(`.rbtn[data-action="like"][data-id="${id}"]`).forEach(b => b.classList.toggle('liked', S.liked.has(id)));
+  if (S.screen === 'profile') renderProfile();
 }
 function toggleSave(id) {
   S.saved.has(id) ? S.saved.delete(id) : S.saved.add(id); persist();
   $$(`.rbtn[data-action="save"][data-id="${id}"]`).forEach(b => { b.classList.toggle('saved', S.saved.has(id)); b.lastElementChild.textContent = S.saved.has(id) ? 'Saved' : 'Save'; });
-  toast(S.saved.has(id) ? 'Saved to your profile' : 'Removed from saved');
+  toast(S.saved.has(id) ? 'Saved. Find it in Profile → Saved' : 'Removed from saved');
+  if (S.screen === 'profile') renderProfile();
 }
 function toggleFollow(handle) {
   const on = !S.following.has(handle);
@@ -324,27 +421,53 @@ function requireProfile(next) {
   openOnboarding(next);
 }
 
-function openComments(id) {
+const COMMENT_CACHE = {};
+const PAGE = 12;
+async function fetchComments(id) {
+  if (COMMENT_CACHE[id]) return COMMENT_CACHE[id];
   const v = byId(id);
-  const list = S.comments[id] || [];
+  if (!v.hasComments) return (COMMENT_CACHE[id] = []);
+  try { COMMENT_CACHE[id] = await fetch(`data/comments/${id}.json`).then(r => r.ok ? r.json() : []); } catch { COMMENT_CACHE[id] = []; }
+  return COMMENT_CACHE[id];
+}
+const skeleton = n => Array.from({ length: n }, () => '<div class="comment"><div class="ca sk"></div><div class="flex-1"><div class="sk h-3 w-24 rounded"></div><div class="sk h-3 w-4/5 rounded mt-2"></div></div></div>').join('');
+const platComment = c => `<div class="comment"><div class="ca" style="background:${colorFor(c.h)}">${esc(initials(c.h.replace(/[._]/g, ' ')))}</div><div class="flex-1 min-w-0"><div class="cn">@${esc(c.h)}${c.at ? ` · ${statDate(c.at)}` : ''}</div><div class="ct">${esc(c.t)}</div>${c.r ? `<div class="text-[11px] text-zinc-500 mt-1">${fmt(c.r)} replies</div>` : ''}</div><div class="clike">${ic('heart')}<span>${fmt(c.l)}</span></div></div>`;
+function openComments(id, tab) {
+  const v = byId(id), plat = PLATFORM[v.platform];
+  const apex = S.comments[id] || [];
+  tab = tab || (v.hasComments ? 'platform' : 'apex');
   openSheet(`
-    <div class="sheet-h"><span>${fmt(v.comments + list.length)} comments</span><button data-action="close-sheet">${ic('x')}</button></div>
-    <div class="text-xs text-zinc-500 -mt-2 mb-2">${fmt(v.comments)} on ${PLATFORM[v.platform]} · <a class="underline" href="${sourceUrl(v)}" target="_blank" rel="noopener">read them there</a></div>
-    <div id="clist" class="flex-1">${list.length ? list.map(commentHtml).join('') : `<div class="empty">${ic('message-circle')}Be the first in the APEX community to comment.</div>`}</div>
-    <form class="composer" id="cform"><input id="cinput" placeholder="${S.profile ? 'Add a comment…' : 'Create a profile to comment'}" maxlength="200" autocomplete="off" /><button aria-label="Send">${ic('arrow-up')}</button></form>`,
-    body => {
+    <div class="sheet-h"><span>${fmt(v.comments)} comments</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <div class="seg mb-2 w-full"><button class="flex-1 ${tab === 'platform' ? 'on' : ''}" data-ctab="platform" data-id="${id}">${platLogo(v.platform)} ${plat}</button><button class="flex-1 ${tab === 'apex' ? 'on' : ''}" data-ctab="apex" data-id="${id}">APEX · ${apex.length}</button></div>
+    <div id="clist" class="flex-1 overflow-y-auto min-h-[200px]">${tab === 'platform' ? skeleton(5) : (apex.length ? apex.slice().reverse().map(commentHtml).join('') : `<div class="empty">${ic('message-circle')}No APEX comments yet. Start the conversation.</div>`)}</div>
+    <form class="composer" id="cform"><input id="cinput" placeholder="${S.profile ? 'Comment as @' + esc(S.profile.handle) : 'Create a profile to comment'}" maxlength="200" autocomplete="off" /><button aria-label="Send">${ic('arrow-up')}</button></form>`,
+    async body => {
       $('#cform', body).onsubmit = e => {
         e.preventDefault();
         const text = $('#cinput', body).value.trim(); if (!text) return;
         requireProfile(() => {
           (S.comments[id] = S.comments[id] || []).push({ n: S.profile.name, h: S.profile.handle, t: text, at: Date.now() }); persist();
-          openComments(id);
-          $$(`.rbtn[data-action="comments"][data-id="${id}"] span:last-child`).forEach(s => s.textContent = fmt(v.comments + S.comments[id].length));
+          openComments(id, 'apex');
         });
       };
+      if (tab !== 'platform') return;
+      const list = await fetchComments(id);
+      const box = $('#clist', body); if (!box) return;
+      if (!list.length) { box.innerHTML = `<div class="empty">${ic('message-circle')}Top ${plat} comments load for trending videos.<br/><a class="underline text-white" href="${sourceUrl(v)}" target="_blank" rel="noopener">Read all ${fmt(v.comments)} on ${plat}</a></div>`; icons(); return; }
+      let shown = 0;
+      const more = () => {
+        $('.sentinel', box)?.remove();
+        box.insertAdjacentHTML('beforeend', list.slice(shown, shown + PAGE).map(platComment).join(''));
+        shown += PAGE;
+        if (shown < list.length) { box.insertAdjacentHTML('beforeend', `<div class="sentinel">${skeleton(2)}</div>`); io.observe($('.sentinel', box)); }
+        else box.insertAdjacentHTML('beforeend', `<div class="text-center text-xs text-zinc-500 py-4">Top ${list.length} comments by likes · <a class="underline" href="${sourceUrl(v)}" target="_blank" rel="noopener">see all on ${plat}</a></div>`);
+        icons();
+      };
+      const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { io.disconnect(); setTimeout(more, 250); } }), { root: box });
+      box.innerHTML = ''; more();
     });
 }
-const commentHtml = c => `<div class="comment"><div class="ca" style="background:${colorFor(c.h)}">${esc(initials(c.n))}</div><div><div class="cn">${esc(c.n)} · @${esc(c.h)}</div><div class="ct">${esc(c.t)}</div></div></div>`;
+const commentHtml = c => `<div class="comment"><div class="ca" style="background:${colorFor(c.h)}">${esc(initials(c.n))}</div><div class="flex-1"><div class="cn">${esc(c.n)} · @${esc(c.h)} <span class="apex-tag">APEX</span></div><div class="ct">${esc(c.t)}</div></div></div>`;
 
 function openShare(id) {
   const v = byId(id), url = sourceUrl(v);
@@ -410,7 +533,7 @@ function bindPartForm(body) {
 
 /* ---------- onboarding / profile ---------- */
 const CARS = ['992 GT3 RS', '992 GT3', '992 Turbo S', '992 Carrera', '991 GT3', '991 Turbo', '997 GT3', '996 Turbo', '993 Carrera', '964 Carrera', '718 Cayman GT4', 'Taycan', 'Cayenne', 'Macan', 'Panamera', 'Dreaming of one'];
-const CITIES = ['Dubai', 'Abu Dhabi', 'Sharjah', 'Riyadh', 'Jeddah', 'Doha', 'Kuwait City', 'Manama', 'Muscat', 'Other'];
+const COUNTRIES = ['AE','SA','QA','KW','BH','OM','US','CA','MX','GB','DE','FR','IT','ES','NL','CH','AT','BE','SE','NO','PL','PT','JP','KR','CN','HK','SG','MY','ID','TH','PH','IN','AU','NZ','BR','AR','ZA','EG','TR'];
 function openOnboarding(next) {
   const p = S.profile || {};
   openSheet(`
@@ -421,8 +544,9 @@ function openOnboarding(next) {
       <label class="field"><span>Username</span><input name="handle" required maxlength="24" pattern="[A-Za-z0-9._]+" value="${esc(p.handle || '')}" placeholder="e.g. gt3_dubai" /></label>
       <div class="grid grid-cols-2 gap-3">
         <label class="field"><span>Your Porsche</span><select name="car">${CARS.map(c => `<option ${c === p.car ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-        <label class="field"><span>City</span><select name="city">${CITIES.map(c => `<option ${c === p.city ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        <label class="field"><span>Country</span><select name="cc">${COUNTRIES.map(c => `<option value="${c}" ${c === (p.cc || S.country) ? 'selected' : ''}>${flag(c)} ${esc(countryLong(c))}</option>`).join('')}</select></label>
       </div>
+      <label class="field"><span>City</span><input name="city" maxlength="30" value="${esc(p.city || '')}" placeholder="e.g. Dubai" /></label>
       <label class="field"><span>Bio</span><textarea name="bio" rows="2" maxlength="120" placeholder="Track days, air-cooled, PPF nerd…">${esc(p.bio || '')}</textarea></label>
       <button class="pill-btn red w-full justify-center h-11">${S.profile ? 'Save' : 'Create profile'}</button>
     </form>`, body => {
@@ -431,7 +555,8 @@ function openOnboarding(next) {
       const f = Object.fromEntries(new FormData(e.target));
       f.handle = f.handle.replace(/^@/, '');
       S.profile = { ...S.profile, ...f, joined: S.profile?.joined || Date.now() }; persist();
-      closeSheet(); updateTabAvatar(); toast(next ? 'Profile created' : 'Profile saved');
+      const isNew = !p.handle;
+      closeSheet(); updateTabAvatar(); toast(isNew ? 'Welcome to APEX, @' + f.handle : 'Profile saved');
       if (S.screen === 'profile') renderProfile();
       next && setTimeout(next, 350);
     };
@@ -446,54 +571,54 @@ let profTab = 'saved';
 function renderProfile() {
   const root = $('#profile-root');
   const p = S.profile;
-  const suggestions = topCreators().filter(c => !S.following.has(c.handle)).slice(0, 8);
-  if (!p) {
-    root.innerHTML = `<div class="page">
-      <div class="prof-banner -mx-4 -mt-4 rounded-b-3xl"><div class="shield">911</div></div>
-      <div class="text-center -mt-10 relative">
-        <div class="prof-av mx-auto bg-zinc-800">${ic('user', 'w-10 h-10')}</div>
-        <h1 class="text-2xl font-black mt-3">Your Porsche profile</h1>
-        <p class="text-sm text-zinc-400 mt-1 px-6">Show your car, save installs, RSVP to meets and connect with owners across the GCC.</p>
-        <button class="pill-btn red h-11 px-6 mt-4" data-action="onboard">${ic('sparkles')} Create profile</button>
-      </div>
-      <h2 class="section-title mt-8">Porsche creators to follow</h2>
-      <div class="creator-rail">${suggestions.map(creatorHtml).join('')}</div>
-      <div class="grid grid-cols-2 gap-3 mt-6">
-        <div class="card p-4"><b class="text-xl">${S.following.size}</b><div class="text-xs text-zinc-400">Following</div></div>
-        <div class="card p-4"><b class="text-xl">${S.saved.size}</b><div class="text-xs text-zinc-400">Saved videos</div></div>
-      </div></div>`;
-    icons(); return;
-  }
-  const list = profTab === 'saved' ? [...S.saved].map(byId).filter(Boolean) : profTab === 'liked' ? [...S.liked].map(byId).filter(Boolean) : null;
-  const followList = profTab === 'following' ? topCreators(true).filter(c => S.following.has(c.handle)) : [];
-  root.innerHTML = `<div class="page !p-0">
+  const suggestions = topCreators().filter(c => !S.following.has(c.handle)).slice(0, 10);
+  const savedL = [...S.saved].reverse().map(byId).filter(Boolean);
+  const likedL = [...S.liked].reverse().map(byId).filter(Boolean);
+  const followL = topCreators(true).filter(c => S.following.has(c.handle));
+  const header = p ? `
     <div class="prof-banner"><div class="shield">${esc((p.car || '911').split(' ')[0])}</div>
-      <div class="absolute right-3 flex gap-2" style="top:calc(10px + var(--safe-t))"><button class="icon-btn bg-black/40 backdrop-blur" data-action="share-profile">${ic('share-2')}</button><button class="icon-btn bg-black/40 backdrop-blur" data-action="onboard">${ic('settings')}</button></div>
+      <div class="absolute right-3 flex gap-2" style="top:calc(10px + var(--safe-t))"><button class="icon-btn bg-black/40 backdrop-blur" data-action="share-profile" aria-label="Share profile">${ic('share-2')}</button><button class="icon-btn bg-black/40 backdrop-blur" data-action="onboard" aria-label="Settings">${ic('settings')}</button></div>
     </div>
     <div class="px-4">
       <div class="flex items-end justify-between">
         <div class="prof-av" style="background:${colorFor(p.handle)}">${esc(initials(p.name))}</div>
-        <button class="pill-btn ghost mb-1" data-action="onboard">Edit profile</button>
+        <button class="pill-btn ghost mb-1" data-action="onboard">${ic('pencil')} Edit profile</button>
       </div>
       <h1 class="text-[22px] font-black mt-2 leading-tight">${esc(p.name)}</h1>
-      <div class="text-sm text-zinc-400">@${esc(p.handle)} · ${esc(p.city)}</div>
+      <div class="text-sm text-zinc-400">@${esc(p.handle)} · ${flag(p.cc || S.country)} ${esc(p.city || countryLong(p.cc || S.country))}</div>
       ${p.bio ? `<p class="text-sm mt-2 text-zinc-200">${esc(p.bio)}</p>` : ''}
       <div class="garage-car mt-3"><div class="w-10 h-10 rounded-xl bg-black/40 grid place-items-center text-[#c9a86a]">${ic('car-front')}</div><div><div class="text-[11px] text-zinc-400 font-semibold uppercase tracking-wider">My garage</div><div class="font-bold">${esc(p.car)}</div></div></div>
-      <div class="prof-stats">
-        <div><b>${S.following.size}</b><span>Following</span></div>
-        <div><b>${S.saved.size}</b><span>Saved</span></div>
-        <div><b>${S.rsvp.size}</b><span>Meets</span></div>
-      </div>
+    </div>` : `
+    <div class="prof-banner"><div class="shield">911</div></div>
+    <div class="px-4">
+      <div class="prof-av bg-zinc-800">${ic('user', '!w-10 !h-10')}</div>
+      <h1 class="text-[22px] font-black mt-2">Guest</h1>
+      <p class="text-sm text-zinc-400">Create a profile to show your car, comment and RSVP to meets. Your saves and likes are kept on this phone.</p>
+      <button class="pill-btn red h-11 px-5 mt-3" data-action="onboard">${ic('sparkles')} Create profile</button>
+    </div>`;
+  const stat = (key, n, label) => `<button data-ptab="${key}" class="${profTab === key ? 'on' : ''}"><b>${n}</b><span>${label}</span></button>`;
+  const grid = l => `<div class="video-grid !m-0">${l.map(v => gridCell(v, 'profile-' + profTab)).join('')}</div>`;
+  const empty = (icn, title, sub, cta) => `<div class="empty">${ic(icn)}<b class="block text-white text-[15px] mb-1">${title}</b>${sub}${cta ? `<div class="mt-4">${cta}</div>` : ''}</div>`;
+  let body;
+  if (profTab === 'saved') body = savedL.length ? grid(savedL) : empty('bookmark', 'No saved videos yet', 'Tap the bookmark on any video to save it here.', `<button class="pill-btn red" data-goto="home">${ic('play')} Browse the feed</button>`);
+  else if (profTab === 'liked') body = likedL.length ? grid(likedL) : empty('heart', 'No liked videos yet', 'Double-tap a video to like it.');
+  else body = followL.length ? `<div class="p-4 space-y-3">${followL.map(c => `<div class="flex items-center gap-3"><img src="${esc(c.avatar)}" referrerpolicy="no-referrer" class="w-12 h-12 rounded-full object-cover bg-zinc-800" /><div class="flex-1 min-w-0" data-action="creator" data-handle="${esc(c.handle)}"><div class="font-bold text-sm truncate">${esc(c.name)}</div><div class="text-xs text-zinc-500">@${esc(c.handle)} · ${fmt(c.followers)} followers</div></div><button class="chip on !py-1.5" data-action="follow-btn" data-handle="${esc(c.handle)}">Following</button></div>`).join('')}</div>`
+    : empty('users', 'Not following anyone yet', 'Follow Porsche creators to fill your Following feed.');
+  root.innerHTML = `<div class="page !p-0" id="profile-page">
+    ${header}
+    <div class="prof-stats4">
+      ${stat('saved', savedL.length, 'Saved')}
+      ${stat('liked', likedL.length, 'Liked')}
+      ${stat('following', followL.length, 'Following')}
+      <button data-goto="meets"><b>${S.rsvp.size}</b><span>Meets</span></button>
     </div>
-    ${suggestions.length ? `<div class="px-4"><h2 class="section-title !mt-0">Enthusiasts to connect with</h2><div class="creator-rail">${suggestions.map(creatorHtml).join('')}</div></div>` : ''}
-    <div class="ptabs mt-4">
-      <button data-ptab="saved" class="${profTab === 'saved' ? 'on' : ''}">${ic('bookmark')}</button>
-      <button data-ptab="liked" class="${profTab === 'liked' ? 'on' : ''}">${ic('heart')}</button>
-      <button data-ptab="following" class="${profTab === 'following' ? 'on' : ''}">${ic('users')}</button>
+    <div class="ptabs">
+      <button data-ptab="saved" class="${profTab === 'saved' ? 'on' : ''}">${ic('bookmark')}<span>Saved</span></button>
+      <button data-ptab="liked" class="${profTab === 'liked' ? 'on' : ''}">${ic('heart')}<span>Liked</span></button>
+      <button data-ptab="following" class="${profTab === 'following' ? 'on' : ''}">${ic('users')}<span>Following</span></button>
     </div>
-    ${list ? (list.length ? `<div class="video-grid !m-0">${list.map(v => gridCell(v, 'profile-' + profTab)).join('')}</div>` : `<div class="empty">${ic(profTab === 'saved' ? 'bookmark' : 'heart')}${profTab === 'saved' ? 'Videos you save show up here.' : 'Videos you like show up here.'}</div>`)
-      : (followList.length ? `<div class="p-4 space-y-2">${followList.map(c => `<div class="flex items-center gap-3"><img src="${esc(c.avatar)}" referrerpolicy="no-referrer" class="w-11 h-11 rounded-full object-cover bg-zinc-800" /><div class="flex-1 min-w-0" data-action="creator" data-handle="${esc(c.handle)}"><div class="font-bold text-sm truncate">${esc(c.name)}</div><div class="text-xs text-zinc-500">@${esc(c.handle)} · ${fmt(c.followers)} followers</div></div><button class="chip on !py-1.5" data-action="follow-btn" data-handle="${esc(c.handle)}">Following</button></div>`).join('')}</div>` : `<div class="empty">${ic('users')}Creators you follow show up here.</div>`)}
-    <div class="h-6"></div>
+    <div class="min-h-[240px]">${body}</div>
+    ${suggestions.length ? `<div class="px-4 pb-6"><h2 class="section-title">Porsche creators to follow</h2><div class="creator-rail">${suggestions.map(creatorHtml).join('')}</div></div>` : ''}
   </div>`;
   icons();
 }
@@ -503,7 +628,7 @@ function topCreators(all) {
   const m = new Map();
   for (const v of VIDEOS) {
     const c = m.get(v.handle) || { handle: v.handle, name: v.name, avatar: v.avatar, followers: v.followers, views: 0, count: 0, gcc: false };
-    c.views += v.views; c.count++; c.gcc = c.gcc || v.cats.includes('gcc'); m.set(v.handle, c);
+    c.views += v.views; c.count++; c.gcc = c.gcc || (v.countries || []).includes(S.country); m.set(v.handle, c);
   }
   return [...m.values()].sort((a, b) => (b.gcc - a.gcc) * (all ? 0 : 1) || b.views - a.views);
 }
@@ -531,7 +656,7 @@ function openCreator(handle) {
 const DCHIPS = [
   ['all', 'All', null], ['gt3', 'GT3 / RS', /gt3|gt2|\brs\b|weissach|manthey/i], ['classic', 'Air-cooled', /964|993|930|classic|air.?cooled|singer|vintage|1969|1973/i],
   ['installs', 'Installs', null], ['detail', 'Detailing & PPF', /detail|ppf|wrap|ceramic|clean|wash|paint/i], ['exhaust', 'Exhaust', /exhaust|valvetronic|akrapovic|muffler|sound|flames?|revs?/i],
-  ['ev', 'Taycan & EV', /taycan|electric|\bev\b|cayenne electric/i], ['gcc', 'GCC', null], ['edit', 'Edits', /edit|cgi|blender|4k|cinematic/i],
+  ['ev', 'Taycan & EV', /taycan|electric|\bev\b|cayenne electric/i], ['hot', '🔥 Trending', null], ['edit', 'Edits', /edit|cgi|blender|4k|cinematic/i],
 ];
 let dChip = 'all', dQuery = '', dShown = 0, dList = [];
 function discoverList() {
@@ -539,7 +664,7 @@ function discoverList() {
   let l = VIDEOS.filter(v => {
     const text = (v.title || '') + ' ' + v.caption + ' ' + v.hashtags.join(' ') + ' ' + v.handle + ' ' + v.name;
     if (dChip === 'installs' && !v.cats.includes('installs')) return false;
-    if (dChip === 'gcc' && !v.cats.includes('gcc')) return false;
+    if (dChip === 'hot' && !isHot(v)) return false;
     if (chip[2] && !chip[2].test(text)) return false;
     if (dQuery && !dQuery.toLowerCase().split(/\s+/).every(w => text.toLowerCase().includes(w.replace(/^[@#]/, '')))) return false;
     return true;
@@ -548,6 +673,8 @@ function discoverList() {
 }
 function renderDiscover(reset = true) {
   $('#discover-chips').innerHTML = DCHIPS.map(c => `<button class="chip ${c[0] === dChip ? 'on' : ''}" data-dchip="${c[0]}">${c[1]}</button>`).join('');
+  const hot = [...HOT_RANK.entries()].sort((a, b) => a[1] - b[1]).slice(0, 10).map(([id]) => byId(id));
+  $('#hot-rail').innerHTML = hot.map((v, i) => `<button class="hot-card" data-action="open-grid" data-id="${v.id}" data-ctx="hot"><img src="${esc(v.thumb)}" referrerpolicy="no-referrer" loading="lazy" /><span class="rank">${i + 1}</span><span class="hc-meta"><span class="hc-er">🔥 ${v.er}%</span><span class="hc-h">@${esc(v.handle)}</span><span class="hc-v">${platLogo(v.platform)} ${fmt(v.views)} views · ${fmt(v.likes)} likes</span></span></button>`).join('');
   const cr = topCreators().slice(0, 14);
   $('#creator-rail').innerHTML = cr.map(creatorHtml).join('');
   if (reset) { dList = discoverList(); dShown = 0; $('#discover-grid').innerHTML = ''; }
@@ -563,7 +690,7 @@ function moreDiscover() {
   $('#discover-more').textContent = !dList.length ? 'No videos match. Try another search.' : dShown < dList.length ? 'Loading more…' : 'That’s every match.';
   icons();
 }
-const gridCell = (v, ctx) => `<button class="gcell" data-action="open-grid" data-id="${v.id}" data-ctx="${esc(ctx)}"><img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" /><span class="pf">${ic(v.platform === 'youtube' ? 'youtube' : 'music-2')}</span><span class="v"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>${fmt(v.views)}</span></button>`;
+const gridCell = (v, ctx) => `<button class="gcell" data-action="open-grid" data-id="${v.id}" data-ctx="${esc(ctx)}"><img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" /><span class="pf">${ic(v.platform === 'youtube' ? 'youtube' : 'music-2')}</span><span class="v"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>${fmt(v.views)}</span>${isHot(v) ? '<span class="hot-dot">🔥</span>' : ''}</button>`;
 
 function openFeedWith(list, id, title) {
   S.custom = { title };
@@ -579,12 +706,15 @@ function exitCustom() {
 }
 
 /* ---------- meets ---------- */
-let meetRegion = 'gcc';
+let meetRegion = 'local';
 function renderMeets() {
-  const gccVids = VIDEOS.filter(v => v.cats.includes('gcc'));
+  const gccVids = VIDEOS.filter(v => (v.countries || []).some(c => ['AE','SA','QA','KW','BH','OM'].includes(c)));
   const faces = topCreators().filter(c => c.gcc).map(c => c.avatar);
-  const evs = EVENTS.filter(e => meetRegion === 'all' || e.region === 'GCC');
-  $('#meet-list').innerHTML = evs.map((e, i) => {
+  const reg = REGIONS.find(r => r.includes(S.country)) || [S.country];
+  const near = EVENTS.filter(e => reg.includes(e.cc));
+  const evs = meetRegion === 'all' || !near.length ? EVENTS : near;
+  const note = meetRegion === 'local' && !near.length ? `<div class="card p-4 text-sm text-zinc-300 flex gap-3 items-center">${ic('globe-2', 'text-[#c9a86a] shrink-0')}<span>No meets listed in ${flag(S.country)} ${esc(countryLong(S.country))} yet. Showing all meets. Hosting one? Tell us and we’ll add it.</span></div>` : '';
+  $('#meet-list').innerHTML = note + evs.map((e, i) => {
     const dm = e.date.match(/(\d+)(?:\s*[–-]\s*\d+)?\s+([A-Za-z]{3})/) || [];
     const day = dm[1] || '', mon = dm[2] || '';
     const cover = (gccVids[i * 3] || VIDEOS[i * 5] || {}).thumb;
@@ -641,10 +771,11 @@ function renderParts() {
 
 /* ---------- global events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-action],[data-goto],[data-feed],[data-dchip],[data-pchassis],[data-ptab],[data-region]');
+  const t = e.target.closest('[data-action],[data-goto],[data-feed],[data-dchip],[data-pchassis],[data-ptab],[data-region],[data-ctab]');
   if (!t) return;
   if (t.dataset.goto) { if (S.custom && t.dataset.goto === 'home') exitCustom(); return go(t.dataset.goto); }
   if (t.dataset.feed) {
+    if (t.dataset.feed === 'local' && S.feed === 'local') return openCountryPicker();
     S.feed = t.dataset.feed;
     $$('#feed-tabs button').forEach(b => b.classList.toggle('on', b === t));
     return loadFeed(listFor(S.feed));
@@ -653,6 +784,7 @@ document.addEventListener('click', e => {
   if (t.dataset.pchassis) { pChassis = t.dataset.pchassis; return renderParts(); }
   if (t.dataset.ptab) { profTab = t.dataset.ptab; return renderProfile(); }
   if (t.dataset.region) { meetRegion = t.dataset.region; return renderMeets(); }
+  if (t.dataset.ctab) return openComments(t.dataset.id, t.dataset.ctab);
   const a = t.dataset.action, id = t.dataset.id;
   e.stopPropagation();
   switch (a) {
@@ -660,6 +792,8 @@ document.addEventListener('click', e => {
     case 'save': toggleSave(id); break;
     case 'follow': case 'follow-btn': toggleFollow(t.dataset.handle); break;
     case 'comments': openComments(id); break;
+    case 'stats': openStats(id); break;
+    case 'set-country': S.country = t.dataset.cc; persist(); updateLocalTab(); closeSheet(); S.feed = 'local'; $$('#feed-tabs button').forEach(b => b.classList.toggle('on', b.dataset.feed === 'local')); if (S.custom) exitCustom(); else loadFeed(listFor('local')); if (S.screen !== 'home') go('home'); break;
     case 'share': openShare(id); break;
     case 'part': openPart(id); break;
     case 'creator': openCreator(t.dataset.handle); break;
@@ -667,7 +801,7 @@ document.addEventListener('click', e => {
     case 'tag': dQuery = t.dataset.tag; $('#discover-search').value = dQuery; $('#discover-clear').classList.remove('hidden'); go('discover'); break;
     case 'meet': closeSheet(); go('meets'); setTimeout(() => $('#meet-' + t.dataset.ev)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); break;
     case 'open-live': go('meets'); break;
-    case 'meet-clips': openFeedWith(VIDEOS.filter(v => v.cats.includes('gcc')), null, 'GCC meet clips'); break;
+    case 'meet-clips': openFeedWith(hotFirst(localList(S.country).list), null, flag(S.country) + ' Local clips'); break;
     case 'rsvp': requireProfile(() => { const ev = t.dataset.ev; S.rsvp.has(ev) ? S.rsvp.delete(ev) : S.rsvp.add(ev); persist(); renderMeets(); toast(S.rsvp.has(ev) ? 'You’re going. See you there' : 'RSVP removed'); }); break;
     case 'copy-part': navigator.clipboard?.writeText(t.dataset.pn); toast('Copied ' + t.dataset.pn); break;
     case 'goto-part': closeSheet(); pQuery = ''; pChassis = 'all'; $('#parts-search').value = ''; go('parts'); setTimeout(() => $('#part-' + CSS.escape(t.dataset.pn))?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); break;
@@ -675,12 +809,12 @@ document.addEventListener('click', e => {
     case 'open-grid': {
       closeSheet();
       const ctx = t.dataset.ctx;
-      let list = ctx === 'discover' ? dList : ctx.startsWith('creator-') ? VIDEOS.filter(v => v.handle === ctx.slice(8)) : ctx === 'profile-saved' ? [...S.saved].map(byId).filter(Boolean) : ctx === 'profile-liked' ? [...S.liked].map(byId).filter(Boolean) : [byId(id)];
-      const title = ctx === 'discover' ? ($('#grid-title').textContent) : ctx.startsWith('creator-') ? '@' + ctx.slice(8) : ctx === 'profile-saved' ? 'Saved' : ctx === 'profile-liked' ? 'Liked' : 'Install video';
+      let list = ctx === 'hot' ? [...HOT_RANK.entries()].sort((a, b) => a[1] - b[1]).map(([i]) => byId(i)) : ctx === 'discover' ? dList : ctx.startsWith('creator-') ? VIDEOS.filter(v => v.handle === ctx.slice(8)) : ctx === 'profile-saved' ? [...S.saved].map(byId).filter(Boolean) : ctx === 'profile-liked' ? [...S.liked].map(byId).filter(Boolean) : [byId(id)];
+      const title = ctx === 'hot' ? '🔥 Trending now' : ctx === 'discover' ? ($('#grid-title').textContent) : ctx.startsWith('creator-') ? '@' + ctx.slice(8) : ctx === 'profile-saved' ? 'Saved' : ctx === 'profile-liked' ? 'Liked' : 'Install video';
       openFeedWith(list, id, title); break;
     }
     case 'onboard': openOnboarding(); break;
-    case 'share-profile': navigator.clipboard?.writeText(location.origin + '/#@' + S.profile.handle); toast('Profile link copied'); break;
+    case 'share-profile': navigator.clipboard?.writeText(location.origin + '/#@' + S.profile.handle).catch(() => {}); toast('Profile link copied'); break;
     case 'close-sheet': closeSheet(); break;
     case 'reshuffle': loadFeed(S.custom ? seededShuffle(feedList) : listFor(S.feed)); break;
   }
@@ -716,6 +850,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 async function boot() {
   const [v, ev, mk] = await Promise.all(['data/videos.json', 'data/eventsData.json', 'data/marketData.json'].map(u => fetch(u).then(r => r.json())));
   VIDEOS = v; EVENTS = ev; PARTS = mk;
+  if (!S.country) { S.country = detectCountry(); persist(); }
+  computeHot(); updateLocalTab();
   observer = new IntersectionObserver(entries => {
     entries.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.65) activate(en.target); });
   }, { root: $('#feed'), threshold: [0.65] });

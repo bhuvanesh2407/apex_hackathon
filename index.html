@@ -20,11 +20,11 @@
   <aside class="desk-panel">
     <div class="brand-mark">A</div>
     <h1>APEX <span>//</span> ICONS</h1>
-    <p>The Porsche social feed for the GCC. Watch, learn installs, find the part, show up at the meet.</p>
+    <p>The global Porsche social feed. Watch, learn installs, find the part and meet the community in your country.</p>
     <ul>
       <li><i data-lucide="play-circle"></i> Real Porsche videos from TikTok and YouTube</li>
       <li><i data-lucide="wrench"></i> Install clips linked to OEM part numbers</li>
-      <li><i data-lucide="map-pin"></i> Meets across Dubai, Abu Dhabi, Riyadh and Doha</li>
+      <li><i data-lucide="globe-2"></i> A local feed for the country you're in</li>
       <li><i data-lucide="users"></i> Follow creators and build your garage profile</li>
     </ul>
     <div class="desk-hint"><i data-lucide="smartphone"></i> Best on your phone: open this link there.</div>
@@ -38,8 +38,7 @@
         <nav class="feed-tabs" id="feed-tabs">
           <button data-feed="following">Following</button>
           <button data-feed="foryou" class="on">For You</button>
-          <button data-feed="installs">Installs</button>
-          <button data-feed="gcc">GCC</button>
+          <button data-feed="local" id="tab-local"><span id="local-flag"></span><span id="local-name">Local</span></button>
         </nav>
         <button class="icon-btn" data-goto="discover" aria-label="Search"><i data-lucide="search"></i></button>
       </header>
@@ -59,6 +58,8 @@
           <button id="discover-clear" class="hidden" aria-label="Clear"><i data-lucide="x"></i></button>
         </div>
         <div id="discover-chips" class="chips"></div>
+        <div class="flex items-center justify-between mt-4"><h2 class="section-title !m-0">🔥 Trending now</h2><span class="text-xs text-zinc-500">by engagement</span></div>
+        <div id="hot-rail" class="hot-rail"></div>
         <h2 class="section-title">Trending creators</h2>
         <div id="creator-rail" class="creator-rail"></div>
         <div class="flex items-center justify-between mt-5 mb-2">
@@ -73,9 +74,9 @@
     <section id="screen-meets" class="screen">
       <div class="page">
         <div class="page-head">
-          <div><h1>Meets</h1><p>Porsche events across the GCC</p></div>
+          <div><h1>Meets</h1><p>Porsche events and community meets</p></div>
           <div class="seg" id="meet-seg">
-            <button data-region="gcc" class="on">GCC</button>
+            <button data-region="local" class="on">Near me</button>
             <button data-region="all">All</button>
           </div>
         </div>
