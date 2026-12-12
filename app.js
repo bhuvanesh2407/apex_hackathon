@@ -31,6 +31,7 @@ const S = {
   myVideos: saved0.myVideos || [],
   ledger: saved0.ledger || [],
   creator: saved0.creator || null,
+  models: new Set(saved0.models || []),
   muted: true,
   feed: 'foryou',
   custom: null,
@@ -39,7 +40,7 @@ const S = {
 const persist = () => localStorage.setItem(KEY, JSON.stringify({
   profile: S.profile, liked: [...S.liked], saved: [...S.saved], following: [...S.following],
   rsvp: [...S.rsvp], helpful: [...S.helpful], comments: S.comments, userParts: S.userParts, country: S.country,
-  hidden: [...S.hidden], removed: [...S.removed], myVideos: S.myVideos, ledger: S.ledger, creator: S.creator,
+  hidden: [...S.hidden], removed: [...S.removed], myVideos: S.myVideos, ledger: S.ledger, creator: S.creator, models: [...S.models],
 }));
 
 let VIDEOS = [], UNVER = [], EVENTS = [], PARTS = [], MEMBERS = [];
@@ -89,9 +90,10 @@ function go(screen) {
   S.screen = screen;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
   $('#screen-' + screen)?.querySelector('.page')?.scrollTo(0, 0);
-  $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.goto === screen));
+  $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.goto === (screen === 'models' ? 'home' : screen)));
   if (screen === 'home') resumeActive();
   if (screen === 'discover') renderDiscover();
+  if (screen === 'models') renderModels();
   if (screen === 'meets') renderMeets();
   if (screen === 'parts') renderParts();
   if (screen === 'profile') renderProfile();
@@ -163,7 +165,8 @@ function listFor(feed) {
   if (feed === 'following') return VIDEOS.filter(v => S.following.has(v.handle)).sort((a, b) => (b.published || '').localeCompare(a.published || ''));
   if (feed === 'local') return hotFirst(localList(S.country).list);
   if (feed === 'installs') return hotFirst(VIDEOS.filter(v => v.cats.includes('installs')));
-  const out = hotFirst(VIDEOS.filter(v => !v.by));
+  let out = hotFirst(VIDEOS.filter(v => !v.by));
+  if (S.models.size) { const fav = out.filter(v => [...S.models].some(m => modelOf(m)?.re.test(vText(v)))), rest = out.filter(v => !fav.includes(v)); out = []; while (fav.length || rest.length) { if (fav.length) out.push(fav.shift()); if (rest.length) out.push(rest.shift()); } }
   S.myVideos.filter(v => !v.unverified && !gone(v.id)).forEach(v => out.unshift(v));
   UNVER.filter(v => !gone(v.id)).forEach((v, i) => out.splice(Math.min(out.length, [3, 7, 12, 18, 24, 30][i] ?? 30 + i * 6), 0, v));
   return out;
@@ -650,16 +653,20 @@ function renderProfile() {
     <div class="px-4">
       <div class="prof-av bg-zinc-800">${ic('user', '!w-10 !h-10')}</div>
       <h1 class="text-[22px] font-black mt-2">Guest</h1>
-      <p class="text-sm text-zinc-400">Create a profile to show your car, comment and RSVP to meets. Your saves and likes are kept on this phone.</p>
-      <div class="join-perks">${apxBadge('lg')}<div><b>Join and get your APEX Member badge</b><small>Founding member number, +50 CREST to start, Owner badge once your Porsche is verified</small></div></div>
-      <button class="pill-btn red h-11 px-5 mt-3" data-action="onboard">${ic('sparkles')} Create profile</button>
-    </div>`;
+      <p class="text-sm text-zinc-400">Your saves and likes are kept on this phone.</p>
+</div>`;
   const stat = (key, n, label) => `<button data-ptab="${key}" class="${profTab === key ? 'on' : ''}"><b>${n}</b><span>${label}</span></button>`;
   const grid = l => `<div class="video-grid !m-0">${l.map(v => gridCell(v, 'profile-' + profTab)).join('')}</div>`;
   const empty = (icn, title, sub, cta) => `<div class="empty">${ic(icn)}<b class="block text-white text-[15px] mb-1">${title}</b>${sub}${cta ? `<div class="mt-4">${cta}</div>` : ''}</div>`;
+  if (!p && profTab === 'posts') profTab = 'saved';
+  if (p && profTab === 'join') profTab = 'saved';
   let body;
   if (profTab === 'saved') body = savedL.length ? grid(savedL) : empty('bookmark', 'No saved videos yet', 'Tap the bookmark on any video to save it here.', `<button class="pill-btn red" data-goto="home">${ic('play')} Browse the feed</button>`);
   else if (profTab === 'liked') body = likedL.length ? grid(likedL) : empty('heart', 'No liked videos yet', 'Double-tap a video to like it.');
+  else if (profTab === 'join') body = `<div class="join-tab">
+      <div class="jt-head">${apxBadge('lg')}<div><b>Join APEX // ICONS</b><small>Free. Takes 20 seconds. Stays on this phone during the beta.</small></div></div>
+      ${[['badge-check', 'APEX Member badge', 'Shown next to your name on parts, comments and profiles'], ['crown', 'Founding member number', 'Early accounts keep their number for good'], ['gem', '+50 CREST to start', 'Earn more by sharing videos, part tips and flagging off-topic clips'], ['shield-check', 'Owner verified badge', 'Verify your Porsche for a green badge and +100 CREST'], ['key-round', 'Creator OTP', 'Link TikTok or Instagram for up to 1.5x CREST']].map(([i, b, t]) => `<div class="jt-row">${ic(i)}<div><b>${b}</b><small>${t}</small></div></div>`).join('')}
+      <button class="pill-btn red w-full justify-center h-12 mt-4" data-action="onboard">${ic('sparkles')} Create profile</button></div>`;
   else if (profTab === 'posts') { const mine = S.myVideos.filter(v => !gone(v.id)); body = mine.length ? grid(mine) : empty('link', 'Showcase your Porsche content', 'Paste a TikTok, Instagram or YouTube link. Oriane checks it’s Porsche, then it goes live. +20 CREST.', `<button class="pill-btn red" data-action="submit-url">${ic('link')} Add a video link</button>`); }
   else if (profTab === 'parts') { const mine = p ? S.userParts.filter(x => x.by === p.handle) : []; body = mine.length ? `<div class="p-4 space-y-2">${mine.map(miniPart).join('')}</div>` : empty('wrench', 'No parts posted yet', 'Share an OEM number and price so others can find it. +20 CREST each.', `<button class="pill-btn red" data-goto="parts">${ic('plus')} Post a part</button>`); }
   else body = followL.length ? `<div class="p-4 space-y-3">${followL.map(c => `<div class="flex items-center gap-3"><img src="${esc(c.avatar)}" referrerpolicy="no-referrer" class="w-12 h-12 rounded-full object-cover bg-zinc-800" /><div class="flex-1 min-w-0" data-action="creator" data-handle="${esc(c.handle)}"><div class="font-bold text-sm truncate">${esc(c.name)}</div><div class="text-xs text-zinc-500">@${esc(c.handle)} · ${fmt(c.followers)} followers</div></div><button class="chip on !py-1.5" data-action="follow-btn" data-handle="${esc(c.handle)}">Following</button></div>`).join('')}</div>`
@@ -674,10 +681,11 @@ function renderProfile() {
     </div>
     <div class="ptabs">
       <button data-ptab="saved" class="${profTab === 'saved' ? 'on' : ''}">${ic('bookmark')}<span>Saved</span></button>
-      <button data-ptab="posts" class="${profTab === 'posts' ? 'on' : ''}">${ic('clapperboard')}<span>Posts</span></button>
+      ${p ? `<button data-ptab="posts" class="${profTab === 'posts' ? 'on' : ''}">${ic('clapperboard')}<span>Posts</span></button>` : ''}
       <button data-ptab="liked" class="${profTab === 'liked' ? 'on' : ''}">${ic('heart')}<span>Liked</span></button>
       <button data-ptab="parts" class="${profTab === 'parts' ? 'on' : ''}">${ic('wrench')}<span>Parts</span></button>
       <button data-ptab="following" class="${profTab === 'following' ? 'on' : ''}">${ic('users')}<span>Following</span></button>
+      ${p ? '' : `<button data-ptab="join" class="join-t ${profTab === 'join' ? 'on' : ''}">${ic('sparkles')}<span>Join</span></button>`}
     </div>
     <div class="min-h-[240px]">${body}</div>
     ${suggestions.length ? `<div class="px-4 pb-6 fade-top"><h2 class="section-title">Porsche creators to follow</h2><div class="creator-rail">${suggestions.map(creatorHtml).join('')}</div></div>` : ''}
@@ -740,6 +748,7 @@ function renderDiscover(reset = true) {
   $('#discover-chips').innerHTML = DCHIPS.map(c => `<button class="chip ${c[0] === dChip ? 'on' : ''}" data-dchip="${c[0]}">${c[1]}</button>`).join('');
   const hot = [...HOT_RANK.entries()].sort((a, b) => a[1] - b[1]).slice(0, 10).map(([id]) => byId(id));
   $('#hot-rail').innerHTML = hot.map((v, i) => `<button class="hot-card" style="--d:${i * 60}ms" data-action="open-grid" data-id="${v.id}" data-ctx="hot"><img src="${esc(v.thumb)}" referrerpolicy="no-referrer" loading="lazy" onload="this.classList.add('ld')" /><span class="rank">${i + 1}</span><span class="hc-meta"><span class="hc-er">🔥 ${v.er}%</span><span class="hc-h">@${esc(v.handle)}</span><span class="hc-v">${platLogo(v.platform)} ${fmt(v.views)} views · ${fmt(v.likes)} likes</span></span></button>`).join('');
+  renderModelRail();
   const cr = topCreators().slice(0, 14);
   $('#creator-rail').innerHTML = cr.map(creatorHtml).join('');
   if (reset) { dList = discoverList(); dShown = 0; $('#discover-grid').innerHTML = ''; }
@@ -866,6 +875,9 @@ document.addEventListener('click', e => {
     case 'expand': { const d = t.closest('.dock'); if (d) { const o = !d.classList.contains('open'); d.classList.toggle('open', o); $('.cap', d).classList.toggle('open', o); } else t.classList.toggle('open'); break; }
     case 'member': openMember(t.dataset.handle); break;
     case 'flag': openFlag(id); break;
+    case 'open-model': openModels(t.dataset.model); break;
+    case 'model-watch': { const m = modelOf(t.dataset.model); openFeedWith(modelVideos(m), null, m.name); } break;
+    case 'model-join': toggleModel(t.dataset.model, t); break;
     case 'flag-go': submitFlag(id, t.dataset.reason); break;
     case 'conf': openConf(); break;
     case 'submit-url': requireProfile(openSubmit); break;
@@ -1035,6 +1047,71 @@ function openVerify() {
     <button class="pill-btn red w-full justify-center h-11 mt-3">${ic('send')} Submit for review</button></form>`, body => {
     $('#vform', body).onsubmit = e => { e.preventDefault(); S.profile.owner = 'pending'; persist(); closeSheet(); toast('Submitted. Review usually takes 24h'); renderProfile(); };
   });
+}
+
+/* ---------- Porsche models ---------- */
+const MODELS = [
+  { id: 'gt3', name: '911 GT3 & RS', era: 'Motorsport', tag: 'Track-bred, naturally aspirated, built in Weissach.', re: /gt3|gt2|weissach|manthey/i, hue: '#ff2d4a' },
+  { id: 'turbo', name: '911 Turbo', era: 'Since 1975', tag: 'The everyday supercar that started with the 930.', re: /\bturbo\b|930/i, ex: /taycan|cayenne|macan|panamera/i, hue: '#ffb340' },
+  { id: 'carrera', name: '911 Carrera & Targa', era: '992 · 991 · 997', tag: 'The core of the 911 family, coupe, cabrio and Targa.', re: /carrera(?!\s*gt)|targa|\b99[1-2]\b|\b997\b|\b996\b/i, hue: '#e9cf98' },
+  { id: 'classic', name: 'Air-cooled Classics', era: '964 · 993 · 930 · F-model', tag: 'The air-cooled era owners still drive hard.', re: /964|993|930|air.?cooled|classic|vintage|backdate/i, hue: '#c9a86a' },
+  { id: '718', name: '718 Cayman & Boxster', era: 'Mid-engine', tag: 'GT4, Spyder and RS: the mid-engine drivers\u2019 cars.', re: /718|cayman|boxster|spyder|gt4/i, hue: '#5ac8fa' },
+  { id: 'taycan', name: 'Taycan', era: 'Electric', tag: 'Porsche\u2019s electric sports saloon and Cross Turismo.', re: /taycan/i, hue: '#30d158' },
+  { id: 'hyper', name: '918 & Carrera GT', era: 'Hypercars', tag: 'The rare halo cars that draw a crowd anywhere.', re: /918|carrera\s*gt\b|\bcgt\b|959/i, hue: '#bf5af2' },
+  { id: 'tuned', name: 'Singer · RWB · RUF', era: 'Reimagined', tag: 'Restomods, widebodies and the tuners who shape the culture.', re: /singer|rwb|rauh|\bruf\b|tuthill|gunther|widebody/i, hue: '#ff6b81' },
+  { id: 'suv', name: 'Cayenne · Macan · Panamera', era: 'Four doors', tag: 'The Porsches that carry the family and still lap the track.', re: /cayenne|macan|panamera/i, hue: '#64d2ff' },
+];
+const modelOf = id => MODELS.find(m => m.id === id);
+const vText = v => (v.title || '') + ' ' + (v.caption || '') + ' ' + (v.hashtags || []).join(' ');
+const modelVideos = m => VIDEOS.filter(v => m.re.test(vText(v)) && !(m.ex && m.ex.test(vText(v)))).sort((a, b) => b.views - a.views);
+function modelStats(m) {
+  const vids = modelVideos(m), creators = new Map(), cc = {};
+  vids.forEach(v => { if (!creators.has(v.handle)) creators.set(v.handle, v); (v.countries || []).forEach(c => cc[c] = (cc[c] || 0) + 1); });
+  const tot = Object.values(cc).reduce((a, b) => a + b, 0) || 1;
+  const owners = MEMBERS.filter(x => m.re.test(x.car || '')).length + (S.profile && m.re.test(S.profile.car || '') ? 1 : 0);
+  return { vids, creators: [...creators.values()], views: vids.reduce((a, v) => a + (v.views || 0), 0),
+    eng: vids.length ? vids.reduce((a, v) => a + (v.er || 0), 0) / vids.length : 0,
+    countries: Object.entries(cc).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => [c, Math.round(n / tot * 100)]), owners };
+}
+function renderModelRail() {
+  const el = $('#model-rail'); if (!el) return;
+  el.innerHTML = MODELS.map((m, i) => { const st = modelStats(m), v = st.vids[0]; return `<button class="model-card" style="--hue:${m.hue};--d:${i * 50}ms" data-action="open-model" data-model="${m.id}">${v ? `<img src="${esc(v.thumb)}" referrerpolicy="no-referrer" loading="lazy" onload="this.classList.add('ld')" />` : ''}<span class="mc-b"><small>${esc(m.era)}</small><b>${esc(m.name)}</b><span>${st.vids.length} videos · ${st.creators.length} creators</span></span>${S.models.has(m.id) ? `<span class="mc-in">${ic('check')}</span>` : ''}</button>`; }).join('');
+}
+function openModels(id) {
+  go('models');
+  if (id) requestAnimationFrame(() => { const p = $(`#mp-${id}`); if (p) $('#models-scroll').scrollTo({ top: p.offsetTop, behavior: 'instant' }); });
+}
+function renderModels() {
+  const box = $('#models-scroll');
+  box.innerHTML = MODELS.map(m => {
+    const st = modelStats(m), hero = st.vids[0], joined = S.models.has(m.id);
+    return `<section class="mpanel" id="mp-${m.id}" style="--hue:${m.hue}">
+      <div class="mp-bg">${hero ? `<img src="${esc(hero.thumb)}" referrerpolicy="no-referrer" />` : ''}</div>
+      <div class="mp-word">${esc(m.name.split(/[ &·]/)[0])}</div>
+      <div class="mp-body">
+        <small class="mp-era">${esc(m.era)}</small>
+        <h2>${esc(m.name)}</h2>
+        <p>${esc(m.tag)}</p>
+        <div class="mp-stats"><div><b>${st.vids.length}</b><small>videos</small></div><div><b>${st.creators.length}</b><small>creators</small></div><div><b>${fmt(st.views)}</b><small>views</small></div><div><b>${st.eng.toFixed(1)}%</b><small>engagement</small></div></div>
+        ${st.countries.length ? `<div class="mp-aud"><small>Where its audience is</small>${st.countries.map(([c, p]) => `<div class="aud-row"><span>${flag(c)} ${esc(countryName(c))}</span><i><em style="width:${p}%"></em></i><b>${p}%</b></div>`).join('')}</div>` : ''}
+        <div class="mp-people"><div class="faces">${st.creators.slice(0, 5).map(c => `<img src="${esc(c.avatar)}" referrerpolicy="no-referrer" />`).join('')}</div><span>${st.owners ? `<b>${st.owners}</b> owner${st.owners > 1 ? 's' : ''} on APEX · ` : ''}${fmt(st.creators.reduce((a, c) => a + (c.followers || 0), 0))} followers reached</span></div>
+        <div class="mp-acts">
+          <button class="pill-btn red h-11 px-5" data-action="model-watch" data-model="${m.id}" ${st.vids.length ? '' : 'disabled'}>${ic('play')} Watch</button>
+          <button class="pill-btn h-11 px-5 ${joined ? 'white' : ''}" data-action="model-join" data-model="${m.id}">${ic(joined ? 'check' : 'plus')} ${joined ? 'In your circle' : 'Join circle'}</button>
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+  $('#models-dots').innerHTML = MODELS.map((m, i) => `<i data-i="${i}" style="--hue:${m.hue}"></i>`).join('');
+  icons();
+  const io = new IntersectionObserver(es => es.forEach(e => { e.target.classList.toggle('in', e.isIntersecting); if (e.isIntersecting) { const i = MODELS.findIndex(m => 'mp-' + m.id === e.target.id); $$('#models-dots i').forEach((d, j) => d.classList.toggle('on', j === i)); } }), { root: box, threshold: 0.55 });
+  $$('.mpanel', box).forEach(p => io.observe(p));
+}
+function toggleModel(id, btn) {
+  const m = modelOf(id), on = !S.models.has(id);
+  on ? S.models.add(id) : S.models.delete(id); persist();
+  if (btn) { btn.classList.toggle('white', on); btn.innerHTML = `${ic(on ? 'check' : 'plus')} ${on ? 'In your circle' : 'Join circle'}`; icons(); }
+  toast(on ? `Joined the ${m.name} circle. More of it in For You` : `Left the ${m.name} circle`);
 }
 
 /* ---------- CREST, creator tiers ---------- */
