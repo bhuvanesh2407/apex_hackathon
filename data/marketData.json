@@ -7,7 +7,12 @@
   "chassisLabel": "992 / GT",
   "source": "Al Nabooda Porsche Centre (DXB) • 5-day order",
   "insight": "Order with factory hardware kit (M8x25 Torx bolts). Local dealer stock arrives faster than EU air freight once customs is factored.",
-  "helpful": 48
+  "helpful": 48,
+  "by": "gt3_omar",
+  "price": {
+   "amount": 7450,
+   "currency": "AED"
+  }
  },
  {
   "id": "m2",
@@ -17,7 +22,12 @@
   "chassisLabel": "Air-Cooled (964)",
   "source": "Porsche Classic Partner Dubai / Rose Passion",
   "insight": "Essential for desert/speed-bump clearance. Community prefers OEM polyurethane over fiberglass reps—flexes without cracking.",
-  "helpful": 35
+  "helpful": 35,
+  "by": "aircooled.rashid",
+  "price": {
+   "amount": 640,
+   "currency": "AED"
+  }
  },
  {
   "id": "m3",
@@ -27,7 +37,12 @@
   "chassisLabel": "992 / GT",
   "source": "SAMACO Riyadh / Specialist Motorsport",
   "insight": "Keep a spare 600 Nm aluminum socket in the frunk for track nights at Yas Marina or Lusail. Verify spline wear every 10 removals.",
-  "helpful": 62
+  "helpful": 62,
+  "by": "gt4_faisal",
+  "price": {
+   "amount": 1150,
+   "currency": "SAR"
+  }
  },
  {
   "id": "m4",
@@ -37,6 +52,11 @@
   "chassisLabel": "718 / Cayman",
   "source": "GCC Dealer Special Order • 7 days",
   "insight": "Common heat-soak wear item in GCC summers. Replace both left/right actuators together and check silicone vacuum lines.",
-  "helpful": 29
+  "helpful": 29,
+  "by": "gt4_faisal",
+  "price": {
+   "amount": 890,
+   "currency": "SAR"
+  }
  }
 ]

@@ -42,6 +42,7 @@
           <button data-feed="foryou" class="on">For You</button>
           <button data-feed="local" id="tab-local"><span id="local-flag"></span><span id="local-name">Local</span></button>
         </nav>
+        <button class="icon-btn disc-btn" data-goto="discover" aria-label="Discover"><i data-lucide="compass"></i></button>
       </header>
       <div id="feed-context" class="feed-context hidden">
         <button class="icon-btn" id="feed-back" aria-label="Back"><i data-lucide="chevron-left"></i></button>
@@ -53,11 +54,12 @@
 
     <section id="screen-discover" class="screen">
       <div class="page">
+        <div class="disc-head"><button class="icon-btn" data-goto="home" aria-label="Back to Home"><i data-lucide="chevron-left"></i></button>
         <div class="search-wrap">
           <i data-lucide="search"></i>
           <input id="discover-search" type="search" placeholder="Search Porsche videos, creators, #tags" autocomplete="off" />
           <button id="discover-clear" class="hidden" aria-label="Clear"><i data-lucide="x"></i></button>
-        </div>
+        </div></div>
         <div id="discover-chips" class="chips"></div>
         <div class="flex items-center justify-between mt-4"><h2 class="section-title !m-0">🔥 Trending now</h2><span class="text-xs text-zinc-500">by engagement</span></div>
         <div id="hot-rail" class="hot-rail"></div>
@@ -108,7 +110,6 @@
     <nav class="tabbar" id="tabbar">
       <span class="lens"></span>
       <button data-goto="home" class="on" aria-label="Home"><i data-lucide="home"></i></button>
-      <button data-goto="discover" aria-label="Discover"><i data-lucide="compass"></i></button>
       <button data-goto="meets" aria-label="Meets"><i data-lucide="calendar-days"></i></button>
       <button data-goto="parts" aria-label="Parts"><i data-lucide="wrench"></i></button>
       <button data-goto="profile" id="tab-profile" aria-label="Profile"><span class="tab-avatar" id="tab-avatar"><i data-lucide="user"></i></span></button>

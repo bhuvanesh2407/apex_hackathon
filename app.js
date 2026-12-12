@@ -36,7 +36,7 @@ const persist = () => localStorage.setItem(KEY, JSON.stringify({
   rsvp: [...S.rsvp], helpful: [...S.helpful], comments: S.comments, userParts: S.userParts, country: S.country,
 }));
 
-let VIDEOS = [], EVENTS = [], PARTS = [];
+let VIDEOS = [], EVENTS = [], PARTS = [], MEMBERS = [];
 const byId = id => VIDEOS.find(v => v.id === id);
 
 /* ---------- country ---------- */
@@ -248,6 +248,7 @@ function cardEl(v, i) {
             </div>
           </div>
           <div class="cap" data-action="expand">${cap}</div>
+          ${(v.caption || '').length > 70 ? '<button class="more-t" data-action="expand"></button>' : ''}
           <div class="acts">
             <button class="rbtn ${liked ? 'liked' : ''}" data-action="like" data-id="${v.id}" aria-label="Like"><span class="ic">${ic('heart')}</span><span class="n">${fmt(v.likes)}</span></button>
             <button class="rbtn" data-action="comments" data-id="${v.id}" aria-label="Comments"><span class="ic">${ic('message-circle')}</span><span>${fmt(v.comments)}</span></button>
@@ -489,7 +490,7 @@ function openComments(id, tab) {
       box.innerHTML = ''; more();
     });
 }
-const commentHtml = c => `<div class="comment"><div class="ca" style="background:${colorFor(c.h)}">${esc(initials(c.n))}</div><div class="flex-1"><div class="cn">${esc(c.n)} · @${esc(c.h)} <span class="apex-tag">APEX</span></div><div class="ct">${esc(c.t)}</div></div></div>`;
+const commentHtml = c => `<div class="comment"><div class="ca" style="background:${colorFor(c.h)}">${esc(initials(c.n))}</div><div class="flex-1"><div class="cn">${esc(c.n)} ${apxBadge()} · @${esc(c.h)}</div><div class="ct">${esc(c.t)}</div></div></div>`;
 
 function openShare(id) {
   const v = byId(id), url = sourceUrl(v);
@@ -522,7 +523,9 @@ function openPart(id) {
         <div class="flex items-start justify-between gap-3"><div><div class="font-bold text-[15px]">${esc(part.name)}</div><div class="text-xs text-zinc-400 mt-1">${esc(part.chassisLabel || part.chassis || '')}</div></div><span class="verified">${ic('badge-check')} Verified</span></div>
         <div class="mt-3 flex items-center gap-2"><span class="part-num">${esc(part.partNumber)}</span><button class="pill-btn" data-action="copy-part" data-pn="${esc(part.partNumber)}">${ic('copy')} Copy</button></div>
         ${part.insight ? `<p class="text-[13px] text-zinc-300 mt-3 leading-relaxed">${esc(part.insight)}</p>` : ''}
+        ${priceHtml(part)}
         <div class="text-[11px] text-zinc-500 mt-2">Source: ${esc(part.source || 'Community')}</div>
+        <div class="mt-3 pt-3 border-t border-white/5">${posterHtml(part)}</div>
       </div>
       <button class="pill-btn red w-full justify-center mt-3 h-11" data-action="goto-part" data-pn="${esc(part.partNumber)}">${ic('search')} Open in Parts</button>`);
   } else {
@@ -537,6 +540,8 @@ const partForm = (v) => `
     <label class="field"><span>Part name</span><input name="name" required placeholder="e.g. Titanium muffler" /></label>
     <label class="field"><span>OEM part #</span><input name="pn" required class="mono" placeholder="e.g. 992.111.051.00" /></label>
     <label class="field"><span>Chassis</span><select name="chassis"><option>992</option><option>991</option><option>997</option><option>996</option><option>993</option><option>964</option><option>718</option><option>Taycan</option><option>Other</option></select></label>
+    <div class="grid grid-cols-[1fr_110px] gap-3"><label class="field"><span>Your price (optional)</span><input name="price" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 1200" /></label>
+    <label class="field"><span>Currency</span><select name="cur">${CURS.map(c => `<option ${c === localCur() ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
     <label class="field"><span>Tip (optional)</span><textarea name="tip" rows="2" placeholder="Fitment notes, torque specs, where you bought it"></textarea></label>
     ${v ? `<input type="hidden" name="vid" value="${v.id}" />` : ''}
     <button class="pill-btn red w-full justify-center h-11">${ic('plus')} Add for the community</button>
@@ -546,7 +551,8 @@ function bindPartForm(body) {
     e.preventDefault();
     const f = new FormData(e.target);
     requireProfile(() => {
-      S.userParts.unshift({ id: 'u' + Date.now(), partNumber: f.get('pn').trim(), name: f.get('name').trim(), chassis: f.get('chassis'), chassisLabel: f.get('chassis'), source: 'Added by @' + S.profile.handle, insight: f.get('tip').trim(), helpful: 0, pending: true, shortId: f.get('vid') });
+      S.userParts.unshift({ id: 'u' + Date.now(), partNumber: f.get('pn').trim(), name: f.get('name').trim(), chassis: f.get('chassis'), chassisLabel: f.get('chassis'), source: 'Community submission', by: S.profile.handle, price: +f.get('price') > 0 ? { amount: +f.get('price'), currency: f.get('cur') } : null, insight: f.get('tip').trim(), helpful: 0, pending: true, shortId: f.get('vid') });
+      if (S.screen === 'profile') renderProfile();
       persist(); closeSheet(); toast('Thanks! Sent for community verification');
       if (S.screen === 'parts') renderParts();
     });
@@ -606,9 +612,12 @@ function renderProfile() {
         <div class="prof-av" style="background:${colorFor(p.handle)}">${esc(initials(p.name))}</div>
         <button class="pill-btn ghost mb-1" data-action="onboard">${ic('pencil')} Edit profile</button>
       </div>
-      <h1 class="text-[22px] font-black mt-2 leading-tight">${esc(p.name)}</h1>
+      <h1 class="text-[22px] font-black mt-2 leading-tight flex items-center gap-1.5">${esc(p.name)} ${apxBadge('lg')}</h1>
       <div class="text-sm text-zinc-400">@${esc(p.handle)} · ${flag(p.cc || S.country)} ${esc(p.city || countryLong(p.cc || S.country))}</div>
       ${p.bio ? `<p class="text-sm mt-2 text-zinc-200">${esc(p.bio)}</p>` : ''}
+      ${badgeRow(p)}
+      ${idCard(p, myPoints())}
+      ${p.owner === 'verified' ? '' : `<button class="verify-cta" data-action="verify-owner">${ic(p.owner === 'pending' ? 'hourglass' : 'shield-check')}<span><b>${p.owner === 'pending' ? 'Ownership review pending' : 'Verify your Porsche'}</b><small>${p.owner === 'pending' ? 'We’ll add the Owner badge once approved' : 'Get the Owner badge and +100 points'}</small></span>${ic('chevron-right')}</button>`}
       <div class="garage-car mt-3"><div class="w-10 h-10 rounded-xl bg-black/40 grid place-items-center text-[#c9a86a]">${ic('car-front')}</div><div><div class="text-[11px] text-zinc-400 font-semibold uppercase tracking-wider">My garage</div><div class="font-bold">${esc(p.car)}</div></div></div>
     </div>` : `
     <div class="prof-banner"><div class="shield">911</div></div>
@@ -616,6 +625,7 @@ function renderProfile() {
       <div class="prof-av bg-zinc-800">${ic('user', '!w-10 !h-10')}</div>
       <h1 class="text-[22px] font-black mt-2">Guest</h1>
       <p class="text-sm text-zinc-400">Create a profile to show your car, comment and RSVP to meets. Your saves and likes are kept on this phone.</p>
+      <div class="join-perks">${apxBadge('lg')}<div><b>Join and get your APEX Member badge</b><small>Founding member number, +50 points to start, Owner badge once your Porsche is verified</small></div></div>
       <button class="pill-btn red h-11 px-5 mt-3" data-action="onboard">${ic('sparkles')} Create profile</button>
     </div>`;
   const stat = (key, n, label) => `<button data-ptab="${key}" class="${profTab === key ? 'on' : ''}"><b>${n}</b><span>${label}</span></button>`;
@@ -624,6 +634,7 @@ function renderProfile() {
   let body;
   if (profTab === 'saved') body = savedL.length ? grid(savedL) : empty('bookmark', 'No saved videos yet', 'Tap the bookmark on any video to save it here.', `<button class="pill-btn red" data-goto="home">${ic('play')} Browse the feed</button>`);
   else if (profTab === 'liked') body = likedL.length ? grid(likedL) : empty('heart', 'No liked videos yet', 'Double-tap a video to like it.');
+  else if (profTab === 'parts') { const mine = p ? S.userParts.filter(x => x.by === p.handle) : []; body = mine.length ? `<div class="p-4 space-y-2">${mine.map(miniPart).join('')}</div>` : empty('wrench', 'No parts posted yet', 'Share an OEM number and price so others can find it. +20 points each.', `<button class="pill-btn red" data-goto="parts">${ic('plus')} Post a part</button>`); }
   else body = followL.length ? `<div class="p-4 space-y-3">${followL.map(c => `<div class="flex items-center gap-3"><img src="${esc(c.avatar)}" referrerpolicy="no-referrer" class="w-12 h-12 rounded-full object-cover bg-zinc-800" /><div class="flex-1 min-w-0" data-action="creator" data-handle="${esc(c.handle)}"><div class="font-bold text-sm truncate">${esc(c.name)}</div><div class="text-xs text-zinc-500">@${esc(c.handle)} · ${fmt(c.followers)} followers</div></div><button class="chip on !py-1.5" data-action="follow-btn" data-handle="${esc(c.handle)}">Following</button></div>`).join('')}</div>`
     : empty('users', 'Not following anyone yet', 'Follow Porsche creators to fill your Following feed.');
   root.innerHTML = `<div class="page !p-0" id="profile-page">
@@ -637,6 +648,7 @@ function renderProfile() {
     <div class="ptabs">
       <button data-ptab="saved" class="${profTab === 'saved' ? 'on' : ''}">${ic('bookmark')}<span>Saved</span></button>
       <button data-ptab="liked" class="${profTab === 'liked' ? 'on' : ''}">${ic('heart')}<span>Liked</span></button>
+      <button data-ptab="parts" class="${profTab === 'parts' ? 'on' : ''}">${ic('wrench')}<span>Parts</span></button>
       <button data-ptab="following" class="${profTab === 'following' ? 'on' : ''}">${ic('users')}<span>Following</span></button>
     </div>
     <div class="min-h-[240px]">${body}</div>
@@ -672,7 +684,9 @@ function openCreator(handle) {
         <a class="pill-btn flex-1 justify-center h-11" target="_blank" rel="noopener" href="${c.platform === 'youtube' ? 'https://www.youtube.com/@' + esc(handle) : 'https://www.tiktok.com/@' + esc(handle)}">${ic('external-link')} ${PLATFORM[c.platform]}</a>
       </div>
     </div>
-    <div class="video-grid !mx-0 mt-4 rounded-xl overflow-hidden">${vids.map(v => gridCell(v, 'creator-' + handle)).join('')}</div>`);
+    ${(() => { const ps = [...new Map(vids.map(matchPart).filter(Boolean).map(x => [x.id, x])).values()]; return ps.length ? `<h3 class="sub-h">${ic('wrench')} Parts in their videos</h3><div class="space-y-2">${ps.map(miniPart).join('')}</div>` : ''; })()}
+    <h3 class="sub-h">${ic('play')} Videos</h3>
+    <div class="video-grid !mx-0 rounded-xl overflow-hidden">${vids.map(v => gridCell(v, 'creator-' + handle)).join('')}</div>`);
 }
 
 /* ---------- discover ---------- */
@@ -782,9 +796,10 @@ function renderParts() {
           <div class="mt-2 flex items-center gap-2 flex-wrap"><span class="part-num">${esc(p.partNumber)}</span><button class="text-zinc-400" data-action="copy-part" data-pn="${esc(p.partNumber)}" aria-label="Copy">${ic('copy', 'w-4 h-4')}</button></div>
         </div>
       </div>
+      ${priceHtml(p)}
       ${p.insight ? `<p class="text-[13px] text-zinc-300 mt-3 leading-relaxed">${esc(p.insight)}</p>` : ''}
-      <div class="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
-        <span class="text-[11px] text-zinc-500 truncate">${esc(p.source || 'Community')}</span>
+      <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/5">
+        ${posterHtml(p)}
         <button class="pill-btn !h-8 ${helped ? 'white' : ''}" data-action="helpful" data-pid="${esc(p.id)}">${ic('thumbs-up')} ${(p.helpful || 0) + (helped ? 1 : 0)}</button>
       </div>
     </div>`;
@@ -820,7 +835,10 @@ document.addEventListener('click', e => {
     case 'share': openShare(id); break;
     case 'part': openPart(id); break;
     case 'creator': openCreator(t.dataset.handle); break;
-    case 'expand': t.classList.toggle('open'); break;
+    case 'expand': { const d = t.closest('.dock'); if (d) { const o = !d.classList.contains('open'); d.classList.toggle('open', o); $('.cap', d).classList.toggle('open', o); } else t.classList.toggle('open'); break; }
+    case 'member': openMember(t.dataset.handle); break;
+    case 'verify-owner': openVerify(); break;
+    case 'dm': toast('Direct messages arrive with real accounts. Follow to stay connected'); break;
     case 'tag': dQuery = t.dataset.tag; $('#discover-search').value = dQuery; $('#discover-clear').classList.remove('hidden'); go('discover'); break;
     case 'meet': closeSheet(); go('meets'); setTimeout(() => $('#meet-' + t.dataset.ev)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); break;
     case 'open-live': go('meets'); break;
@@ -884,9 +902,107 @@ function watchLens(sel) {
   addEventListener('resize', () => moveLens(nav));
   setTimeout(() => moveLens(nav), 60); document.fonts?.ready.then(() => moveLens(nav));
 }
+/* ---------- currency ---------- */
+const CC_CUR = {AE:'AED',SA:'SAR',QA:'QAR',KW:'KWD',BH:'BHD',OM:'OMR',US:'USD',CA:'CAD',MX:'MXN',GB:'GBP',IE:'EUR',DE:'EUR',FR:'EUR',MC:'EUR',IT:'EUR',ES:'EUR',NL:'EUR',BE:'EUR',AT:'EUR',FI:'EUR',PT:'EUR',GR:'EUR',CH:'CHF',SE:'SEK',NO:'NOK',DK:'DKK',PL:'PLN',CZ:'CZK',JP:'JPY',KR:'KRW',CN:'CNY',HK:'HKD',SG:'SGD',MY:'MYR',ID:'IDR',TH:'THB',PH:'PHP',IN:'INR',AU:'AUD',NZ:'NZD',BR:'BRL',AR:'ARS',CO:'COP',CL:'CLP',PE:'PEN',ZA:'ZAR',EG:'EGP',TR:'TRY',NG:'NGN',PK:'PKR',IL:'ILS',RU:'RUB'};
+const CURS = ['AED','SAR','QAR','KWD','BHD','OMR','USD','EUR','GBP','CHF','CAD','AUD','JPY','INR','CNY','SGD','MYR'];
+let FX = { live: false, rates: {USD:1,AED:3.6725,SAR:3.75,QAR:3.64,KWD:.307,BHD:.376,OMR:.385,CAD:1.38,MXN:18.5,GBP:.79,EUR:.92,CHF:.88,SEK:10.5,NOK:10.8,DKK:6.9,PLN:4,CZK:23,JPY:150,KRW:1380,CNY:7.2,HKD:7.8,SGD:1.34,MYR:4.4,IDR:16000,THB:35,PHP:57,INR:84,AUD:1.52,NZD:1.68,BRL:5.5,ARS:1000,COP:4000,CLP:930,PEN:3.7,ZAR:18,EGP:49,TRY:34,NGN:1500,PKR:280,ILS:3.7,RUB:95} };
+async function loadFx() {
+  try {
+    const c = JSON.parse(localStorage.getItem('apex_fx') || 'null');
+    if (c && Date.now() - c.at < 12 * 36e5) { FX = { live: true, rates: c.rates }; return; }
+    const r = await fetch('https://open.er-api.com/v6/latest/USD').then(r => r.json());
+    if (r.result === 'success') { FX = { live: true, rates: r.rates }; localStorage.setItem('apex_fx', JSON.stringify({ at: Date.now(), rates: r.rates })); if (S.screen === 'parts') renderParts(); }
+  } catch {}
+}
+const localCur = () => CC_CUR[S.country] || 'USD';
+const money = (n, cur) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'code', maximumFractionDigits: n < 100 ? 2 : 0 }).format(n).replace(/\u00a0/g, ' '); } catch { return cur + ' ' + Math.round(n); } };
+function priceHtml(p) {
+  if (!p.price) return '';
+  const to = localCur(), from = p.price.currency, r = FX.rates;
+  const val = from === to || !r[from] || !r[to] ? p.price.amount : p.price.amount / r[from] * r[to];
+  const shown = r[from] && r[to] ? to : from;
+  return `<div class="price"><div><small>Price in ${flag(S.country)} ${esc(shown)}</small><b>${money(val, shown)}</b></div>${shown !== from ? `<span>Listed ${money(p.price.amount, from)}<br/>${FX.live ? 'live rate' : 'approx. rate'}</span>` : '<span>Listed price</span>'}</div>`;
+}
+
+/* ---------- members & rewards ---------- */
+const APX_SVG = '<svg viewBox="0 0 24 24"><defs><linearGradient id="apxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d4a"/><stop offset="1" stop-color="#e2c27e"/></linearGradient></defs><path fill="url(#apxg)" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z"/><path d="M8 12.2l2.7 2.7 5.5-5.5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const apxBadge = (sz = '') => `<span class="apx ${sz}" title="APEX Member">${APX_SVG}</span>`;
+const TIERS = [[0, 'Rookie'], [50, 'Club'], [150, 'Pit Crew'], [400, 'Paddock'], [1000, 'Icon']];
+function tierOf(pts) {
+  let i = TIERS.length - 1; while (pts < TIERS[i][0]) i--;
+  const nx = TIERS[i + 1];
+  return { name: TIERS[i][1], next: nx && nx[1], need: nx ? nx[0] - pts : 0, pct: nx ? Math.round((pts - TIERS[i][0]) / (nx[0] - TIERS[i][0]) * 100) : 100 };
+}
+const memberNo = h => '#' + String([...h].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) + 1).padStart(4, '0');
+function myPoints() {
+  const p = S.profile; if (!p) return 0;
+  const nComments = Object.values(S.comments).flat().filter(c => c.h === p.handle).length;
+  return 50 + S.userParts.filter(x => x.by === p.handle).length * 20 + S.helpful.size * 5 + nComments * 2 + S.rsvp.size * 10 + (p.bio && p.city ? 15 : 0) + (p.owner === 'verified' ? 100 : 0);
+}
+function memberFor(h) {
+  if (S.profile && h === S.profile.handle) return { ...S.profile, pts: myPoints(), joined: S.profile.joined, me: true };
+  return MEMBERS.find(m => m.handle === h);
+}
+function badgeRow(m) {
+  const founding = !m.joined || new Date(m.joined) < new Date('2027-06-01');
+  const b = [`<span class="bdg member">${apxBadge()} APEX Member</span>`];
+  if (founding) b.push(`<span class="bdg founding">${ic('crown')} Founding ${memberNo(m.handle)}</span>`);
+  if (m.owner === 'verified') b.push(`<span class="bdg owner">${ic('shield-check')} Owner verified</span>`);
+  return `<div class="bdg-row">${b.join('')}</div>`;
+}
+function idCard(m, pts) {
+  const t = tierOf(pts), since = new Date(m.joined || Date.now());
+  return `<div class="idcard">
+    <div class="idc-top"><span class="idc-logo">APEX <i>//</i> ICONS</span><span class="idc-tier">${esc(t.name)}</span></div>
+    <div class="idc-name">${esc(m.name)}</div>
+    <div class="idc-meta"><span>${esc(memberNo(m.handle))}</span><span>Since ${since.toLocaleDateString('en', { month: 'short', year: 'numeric' })}</span><span>${esc(m.car || '')}</span></div>
+    <div class="idc-bar"><i style="width:${t.pct}%"></i></div>
+    <div class="idc-foot"><b>${pts} pts</b><span>${t.next ? `${t.need} to ${esc(t.next)}` : 'Top tier'}</span></div>
+  </div>`;
+}
+function posterHtml(p) {
+  const m = p.by && memberFor(p.by);
+  if (!m) return `<span class="text-[11px] text-zinc-500 truncate">${esc(p.source || 'Community')}</span>`;
+  return `<button class="poster" data-action="member" data-handle="${esc(m.handle)}"><span class="pav" style="background:${colorFor(m.handle)}">${esc(initials(m.name))}</span><span class="pt"><b>${esc(m.name)} ${apxBadge()}</b><small>@${esc(m.handle)} · ${flag(m.cc)} ${esc(m.city || '')} · ${esc(tierOf(m.pts || 0).name)}</small></span></button>`;
+}
+const miniPart = p => `<button class="mini-part" data-action="goto-part" data-pn="${esc(p.partNumber)}"><span class="mp-i">${ic('wrench')}</span><span class="mp-t"><b>${esc(p.name)}</b><small class="mono">${esc(p.partNumber)} · ${esc(p.chassisLabel || p.chassis)}</small></span>${p.price ? `<span class="mp-p">${money(p.price.amount / FX.rates[p.price.currency] * FX.rates[localCur()], localCur())}</span>` : ''}</button>`;
+function openMember(h) {
+  const m = memberFor(h); if (!m) return;
+  if (m.me) { closeSheet(); profTab = 'parts'; return go('profile'); }
+  const parts = PARTS.concat(S.userParts).filter(p => p.by === h);
+  const on = S.following.has(h);
+  openSheet(`
+    <div class="sheet-h"><span></span><button data-action="close-sheet">${ic('x')}</button></div>
+    <div class="flex items-center gap-3 -mt-2">
+      <div class="m-av" style="background:${colorFor(h)}">${esc(initials(m.name))}</div>
+      <div class="min-w-0"><div class="font-bold text-lg flex items-center gap-1.5">${esc(m.name)} ${apxBadge('lg')}</div><div class="text-[13px] text-zinc-400">@${esc(h)} · ${flag(m.cc)} ${esc(m.city || countryLong(m.cc))}</div></div>
+    </div>
+    ${m.bio ? `<p class="text-[13px] text-zinc-300 mt-3">${esc(m.bio)}</p>` : ''}
+    ${badgeRow(m)}
+    ${idCard(m, m.pts || 0)}
+    <div class="flex gap-2 mt-3">
+      <button class="pill-btn ${on ? '' : 'red'} flex-1 justify-center h-11" data-action="follow-btn" data-handle="${esc(h)}">${on ? 'Following' : 'Follow'}</button>
+      <button class="pill-btn flex-1 justify-center h-11" data-action="dm" data-handle="${esc(h)}">${ic('message-circle')} Message</button>
+    </div>
+    <h3 class="sub-h">${ic('wrench')} Parts posted · ${parts.length}</h3>
+    <div class="space-y-2 pb-2">${parts.length ? parts.map(miniPart).join('') : '<div class="empty !py-6">No parts posted yet.</div>'}</div>`);
+}
+function openVerify() {
+  openSheet(`
+    <div class="sheet-h"><span>Verify your Porsche</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">Verified owners get the <b class="text-white">Owner verified</b> badge, +100 points and priority on meet RSVPs.</p>
+    <ol class="v-steps"><li><b>Photo of your car</b> with a note showing <span class="mono">@${esc(S.profile.handle)}</span> and today’s date.</li><li><b>Registration card</b> with your personal details covered. Only the model and VIN prefix are checked.</li></ol>
+    <form id="vform"><label class="v-up">${ic('camera')}<span>Add photos</span><input type="file" accept="image/*" multiple required /></label>
+    <button class="pill-btn red w-full justify-center h-11 mt-3">${ic('send')} Submit for review</button></form>`, body => {
+    $('#vform', body).onsubmit = e => { e.preventDefault(); S.profile.owner = 'pending'; persist(); closeSheet(); toast('Submitted. Review usually takes 24h'); renderProfile(); };
+  });
+}
+
 async function boot() {
   const [v, ev, mk] = await Promise.all(['data/videos.json', 'data/eventsData.json', 'data/marketData.json'].map(u => fetch(u).then(r => r.json())));
   VIDEOS = v; EVENTS = ev; PARTS = mk;
+  MEMBERS = await fetch('data/members.json').then(r => r.json()).catch(() => []);
+  loadFx();
   if (!S.country) { S.country = detectCountry(); persist(); }
   computeHot(); updateLocalTab();
   watchLens('#tabbar'); watchLens('#feed-tabs');

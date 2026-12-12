@@ -1,0 +1,35 @@
+[
+ {
+  "handle": "gt3_omar",
+  "name": "Omar Al Mansoori",
+  "cc": "AE",
+  "city": "Dubai",
+  "car": "992 GT3 RS",
+  "joined": "2026-02-14",
+  "owner": "verified",
+  "pts": 1240,
+  "bio": "Weissach pack, track days at Yas & Dubai Autodrome. Happy to help with GT parts sourcing."
+ },
+ {
+  "handle": "aircooled.rashid",
+  "name": "Rashid K.",
+  "cc": "AE",
+  "city": "Sharjah",
+  "car": "964 Carrera",
+  "joined": "2026-03-02",
+  "owner": "verified",
+  "pts": 610,
+  "bio": "Air-cooled only. Restoring a 1991 964 one bolt at a time."
+ },
+ {
+  "handle": "gt4_faisal",
+  "name": "Faisal Al Qahtani",
+  "cc": "SA",
+  "city": "Riyadh",
+  "car": "718 Cayman GT4",
+  "joined": "2026-04-20",
+  "owner": "pending",
+  "pts": 230,
+  "bio": "GT4 on the street, sometimes Dirab. Ask me about Riyadh parts dealers."
+ }
+]
