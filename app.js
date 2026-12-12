@@ -220,33 +220,44 @@ function cardEl(v, i) {
   if (part) chips.push(`<button class="vchip" data-action="part" data-id="${v.id}"><span class="ci" style="background:linear-gradient(135deg,#c9a86a,#8a6d36);color:#000">${ic('wrench')}</span><span class="t"><span>${esc(part.name)}</span><small class="mono">OEM # ${esc(part.partNumber)}</small></span></button>`);
   else if (v.cats.includes('installs')) chips.push(`<button class="vchip" data-action="part" data-id="${v.id}"><span class="ci" style="background:#27272a;color:#c9a86a">${ic('help-circle')}</span><span class="t"><span>Know the part?</span><small>Tag the OEM # for the community</small></span></button>`);
   if (ev) chips.push(`<button class="vchip" data-action="meet" data-ev="${ev.id}"><span class="ci" style="background:rgba(213,0,28,.25);color:#ff5a6e">${ic('map-pin')}</span><span class="t"><span>${esc(ev.title)}</span><small>${esc(ev.date)} · ${esc(ev.city.split(',')[0])}</small></span></button>`);
+  const ctry = (v.countries || [])[0];
   el.innerHTML = `
-    <div class="bg" style="background-image:url('${esc(v.thumb)}')"></div>
-    <img class="poster" src="${esc(v.thumb)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" />
-    <div class="player"></div>
-    <div class="shade"></div>
-    <div class="spinner"></div>
-    <div class="tap"></div>
-    <div class="paused-ico"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
-    <div class="rail">
-      <div class="av ${fol ? 'following' : ''}" data-action="follow" data-handle="${esc(v.handle)}">
-        <img src="${esc(v.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
-        <span class="plus">${ic(fol ? 'check' : 'plus')}</span>
+    <div class="frame">
+      <div class="bg" style="background-image:url('${esc(v.thumb)}')"></div>
+      <img class="poster" src="${esc(v.thumb)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" />
+      <div class="player"></div>
+      <div class="shade"></div>
+      <div class="spinner"></div>
+      <div class="tap"></div>
+      <div class="paused-ico"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+      <div class="ftop">
+        <button class="src-badge" data-action="stats" data-id="${v.id}" aria-label="${PLATFORM[v.platform]} stats">${platLogo(v.platform)}<b>${fmt(v.views)}</b></button>
+        ${ctry ? `<span class="geo">${flag(ctry)} ${esc(countryName(ctry))}</span>` : ''}
       </div>
-      <button class="rbtn ${liked ? 'liked' : ''}" data-action="like" data-id="${v.id}"><span class="ic">${ic('heart')}</span><span class="n">${fmt(v.likes)}</span></button>
-      <button class="rbtn" data-action="comments" data-id="${v.id}"><span class="ic">${ic('message-circle')}</span><span>${fmt(v.comments)}</span></button>
-      <button class="rbtn ${sv ? 'saved' : ''}" data-action="save" data-id="${v.id}"><span class="ic">${ic('bookmark')}</span><span>${sv ? 'Saved' : 'Save'}</span></button>
-      <button class="rbtn" data-action="share" data-id="${v.id}"><span class="ic">${ic('send')}</span><span>${v.shares ? fmt(v.shares) : 'Share'}</span></button>
-      <button class="src-badge" data-action="stats" data-id="${v.id}" aria-label="${PLATFORM[v.platform]} stats">${platLogo(v.platform)}<span>stats</span></button>
-    </div>
-    <div class="meta">
-      <div class="who"><span data-action="creator" data-handle="${esc(v.handle)}">@${esc(v.handle)}</span>${v.verified ? `<span class="vbadge">${ic('badge-check')}</span>` : ''}${(v.countries || []).slice(0, 1).map(c => `<span class="badge">${flag(c)} ${esc(countryName(c))}</span>`).join('')}</div>
-      <div class="cap" data-action="expand">${cap}</div>
-      <div class="tags">${v.hashtags.slice(0, 4).map(h => `<span data-action="tag" data-tag="${esc(h)}">${esc(h)}</span>`).join('')}</div>
-      <button class="src" data-action="stats" data-id="${v.id}">${platLogo(v.platform)}<span><b>${fmt(v.views)}</b> views on ${PLATFORM[v.platform]} · ${v.live ? 'live ' : ''}${statDate(v.statsAt)}</span>${ic('chevron-right')}</button>
-      ${chips.length ? `<div class="chiprow">${chips.join('')}</div>` : ''}
-    </div>
-    <div class="progress"><i></i></div>`;
+      <div class="lower">
+        ${chips.length ? `<div class="chiprow">${chips.join('')}</div>` : ''}
+        <div class="dock">
+          <div class="who">
+            <div class="av ${fol ? 'following' : ''}" data-action="follow" data-handle="${esc(v.handle)}">
+              <img src="${esc(v.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
+              <span class="plus">${ic(fol ? 'check' : 'plus')}</span>
+            </div>
+            <div class="whot">
+              <span class="h" data-action="creator" data-handle="${esc(v.handle)}">${esc(v.name || v.handle)}${v.verified ? `<span class="vbadge">${ic('badge-check')}</span>` : ''}</span>
+              <small>@${esc(v.handle)} · ${PLATFORM[v.platform]} · ${statDate(v.statsAt)}</small>
+            </div>
+          </div>
+          <div class="cap" data-action="expand">${cap}</div>
+          <div class="acts">
+            <button class="rbtn ${liked ? 'liked' : ''}" data-action="like" data-id="${v.id}" aria-label="Like"><span class="ic">${ic('heart')}</span><span class="n">${fmt(v.likes)}</span></button>
+            <button class="rbtn" data-action="comments" data-id="${v.id}" aria-label="Comments"><span class="ic">${ic('message-circle')}</span><span>${fmt(v.comments)}</span></button>
+            <button class="rbtn" data-action="share" data-id="${v.id}" aria-label="Share"><span class="ic">${ic('send')}</span><span>${v.shares ? fmt(v.shares) : ''}</span></button>
+            <button class="rbtn save ${sv ? 'saved' : ''}" data-action="save" data-id="${v.id}" aria-label="Save"><span class="ic">${ic('bookmark')}</span><span class="lbl">${sv ? 'Saved' : 'Save'}</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="progress"><i></i></div>
+    </div>`;
   return el;
 }
 

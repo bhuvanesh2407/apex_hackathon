@@ -12,7 +12,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -36,14 +36,12 @@
     <!-- Screens -->
     <section id="screen-home" class="screen active">
       <header class="feed-top">
-        <button class="icon-btn" data-action="open-live" aria-label="Live meets"><span class="live-dot"></span><span class="text-[11px] font-bold tracking-wide">LIVE</span></button>
         <nav class="feed-tabs" id="feed-tabs">
           <span class="lens"></span>
           <button data-feed="following">Following</button>
           <button data-feed="foryou" class="on">For You</button>
           <button data-feed="local" id="tab-local"><span id="local-flag"></span><span id="local-name">Local</span></button>
         </nav>
-        <button class="icon-btn" data-goto="discover" aria-label="Search"><i data-lucide="search"></i></button>
       </header>
       <div id="feed-context" class="feed-context hidden">
         <button class="icon-btn" id="feed-back" aria-label="Back"><i data-lucide="chevron-left"></i></button>
@@ -109,11 +107,11 @@
     <!-- Bottom nav -->
     <nav class="tabbar" id="tabbar">
       <span class="lens"></span>
-      <button data-goto="home" class="on"><i data-lucide="home"></i><span>Home</span></button>
-      <button data-goto="discover"><i data-lucide="compass"></i><span>Discover</span></button>
-      <button data-goto="meets"><i data-lucide="calendar-days"></i><span>Meets</span></button>
-      <button data-goto="parts"><i data-lucide="wrench"></i><span>Parts</span></button>
-      <button data-goto="profile" id="tab-profile"><span class="tab-avatar" id="tab-avatar"><i data-lucide="user"></i></span><span>Profile</span></button>
+      <button data-goto="home" class="on" aria-label="Home"><i data-lucide="home"></i></button>
+      <button data-goto="discover" aria-label="Discover"><i data-lucide="compass"></i></button>
+      <button data-goto="meets" aria-label="Meets"><i data-lucide="calendar-days"></i></button>
+      <button data-goto="parts" aria-label="Parts"><i data-lucide="wrench"></i></button>
+      <button data-goto="profile" id="tab-profile" aria-label="Profile"><span class="tab-avatar" id="tab-avatar"><i data-lucide="user"></i></span></button>
     </nav>
 
     <!-- Bottom sheet -->
