@@ -140,8 +140,9 @@ function cardEl(v, i) {
   el.dataset.id = v.id; el.dataset.idx = i;
   const part = matchPart(v), ev = matchEvent(v);
   const liked = S.liked.has(v.id), sv = S.saved.has(v.id), fol = S.following.has(v.handle);
-  const capText = v.title ? `<b>${esc(v.title)}</b> ` + esc(v.caption.replace(v.title, '')) : esc(v.caption);
-  const cap = capText.replace(/#[\p{L}\d_]+/gu, '').trim() || esc(v.hashtags.join(' '));
+  const noTags = t => t.replace(/#[\p{L}\d_]+/gu, '').replace(/\s{2,}/g, ' ').trim();
+  const body = noTags(v.title ? v.caption.replace(v.title, '') : v.caption);
+  const cap = (v.title ? `<b>${esc(noTags(v.title))}</b> ` : '') + esc(body) || esc(v.hashtags.join(' '));
   const chips = [];
   if (part) chips.push(`<button class="vchip" data-action="part" data-id="${v.id}"><span class="ci" style="background:linear-gradient(135deg,#c9a86a,#8a6d36);color:#000">${ic('wrench')}</span><span class="t"><span>${esc(part.name)}</span><small class="mono">OEM # ${esc(part.partNumber)}</small></span></button>`);
   else if (v.cats.includes('installs')) chips.push(`<button class="vchip" data-action="part" data-id="${v.id}"><span class="ci" style="background:#27272a;color:#c9a86a">${ic('help-circle')}</span><span class="t"><span>Know the part?</span><small>Tag the OEM # for the community</small></span></button>`);
@@ -207,8 +208,11 @@ function activate(card) {
   f.title = 'Porsche video by @' + v.handle;
   f.onload = () => {
     if (v.platform === 'youtube') f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: v.id }), '*');
-    setTimeout(() => { p.classList.add('ready'); card.classList.remove('loading'); }, v.platform === 'youtube' ? 600 : 900);
+    setTimeout(() => { if (activeCard === card) p.classList.add('ready'); }, 700);
   };
+  clearTimeout(card._fallback);
+  card._fallback = setTimeout(() => { if (activeCard === card && !card._playing) stalled(card); }, 9000);
+  f.className = 'tt';
   p.appendChild(f);
   // keep a few cards ahead rendered
   const idx = +card.dataset.idx;
@@ -219,6 +223,7 @@ function stopActive() {
   const p = $('.player', activeCard); p.innerHTML = ''; p.classList.remove('ready');
   activeCard.classList.add('paused'); activeCard.classList.remove('loading');
   $('.progress i', activeCard).style.width = '0';
+  clearTimeout(activeCard._fallback); activeCard._playing = false; $('.stall', activeCard)?.remove();
   activeCard = null;
 }
 function pauseActive() { if (activeCard) { post(activeCard, 'pause'); activeCard.classList.add('paused'); } }
@@ -249,15 +254,27 @@ window.addEventListener('message', e => {
   if (!d) return;
   const bar = $('.progress i', activeCard);
   if (d['x-tiktok-player'] || /tiktok/.test(e.origin)) {
-    if (d.type === 'onCurrentTime' && d.value?.duration) bar.style.width = (100 * d.value.currentTime / d.value.duration) + '%';
-    if (d.type === 'onPlayerReady') { $('.player', activeCard).classList.add('ready'); activeCard.classList.remove('loading'); if (!S.muted) post(activeCard, 'unMute'); }
+    if (d.type === 'onCurrentTime' && d.value?.duration) { bar.style.width = (100 * d.value.currentTime / d.value.duration) + '%'; if (d.value.currentTime > 0) playing(activeCard); }
+    if (d.type === 'onStateChange' && d.value === 1) playing(activeCard);
+    if (d.type === 'onPlayerReady' && !S.muted) post(activeCard, 'unMute');
     if (d.type === 'onError') videoError(activeCard);
   } else if (/youtube/.test(e.origin)) {
     const info = d.info || {};
     if (info.currentTime != null && info.duration) bar.style.width = (100 * info.currentTime / info.duration) + '%';
+    if (info.playerState === 1 || info.currentTime > 0) playing(activeCard);
     if (d.event === 'onError') videoError(activeCard);
   }
 });
+function playing(card) {
+  if (card._playing) return;
+  card._playing = true; $('.player', card).classList.add('ready'); card.classList.remove('loading'); $('.stall', card)?.remove();
+}
+function stalled(card) {
+  const v = byId(card.dataset.id);
+  card.classList.remove('loading');
+  if ($('.stall', card)) return;
+  card.insertAdjacentHTML('beforeend', `<a class="stall" href="${sourceUrl(v)}" target="_blank" rel="noopener">${ic('play')} Slow to load? Watch on ${PLATFORM[v.platform]}</a>`); icons();
+}
 function videoError(card) {
   const v = byId(card.dataset.id);
   $('.player', card).innerHTML = `<div class="absolute inset-0 grid place-items-center z-[7]"><a href="${sourceUrl(v)}" target="_blank" rel="noopener" class="pill-btn white">${ic('external-link')} Watch on ${PLATFORM[v.platform]}</a></div>`;
