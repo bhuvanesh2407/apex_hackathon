@@ -1,0 +1,67 @@
+[
+ {
+  "id": "ev1",
+  "region": "GCC",
+  "city": "Dubai, UAE",
+  "title": "Icons of Porsche — d3 Waterfront",
+  "date": "14–15 Dec • 4:00 PM",
+  "category": "Flagship Festival",
+  "coords": [
+   55.28,
+   25.23
+  ],
+  "rsvp": 148
+ },
+ {
+  "id": "ev2",
+  "region": "GCC",
+  "city": "Abu Dhabi, UAE",
+  "title": "Yas Marina Track Night & GT Paddock",
+  "date": "19 Dec • 7:30 PM",
+  "category": "Track Night",
+  "coords": [
+   54.37,
+   24.47
+  ],
+  "rsvp": 86
+ },
+ {
+  "id": "ev3",
+  "region": "GCC",
+  "city": "Riyadh, KSA",
+  "title": "Riyadh Porsche Club Dawn Drive",
+  "date": "21 Dec • 6:00 AM",
+  "category": "Club Drive",
+  "coords": [
+   46.77,
+   24.64
+  ],
+  "rsvp": 212
+ },
+ {
+  "id": "ev4",
+  "region": "GCC",
+  "city": "Doha, Qatar",
+  "title": "Lusail Boulevard Sunset Concours",
+  "date": "26 Dec • 5:00 PM",
+  "category": "Cars & Coffee",
+  "coords": [
+   51.53,
+   25.28
+  ],
+  "rsvp": 64
+ },
+ {
+  "id": "ev5",
+  "region": "GCC",
+  "city": "Jeddah, KSA",
+  "title": "Red Sea Corniche Night Cruise",
+  "date": "2 Jan • 8:30 PM",
+  "category": "Night Meet",
+  "coords": [
+   39.22,
+   21.52
+  ],
+  "rsvp": 97
+ }
+]

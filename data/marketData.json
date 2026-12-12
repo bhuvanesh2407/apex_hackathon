@@ -1,0 +1,42 @@
+[
+ {
+  "id": "m1",
+  "partNumber": "992-827-933-A",
+  "name": "GT3 Swan-Neck Wing Upright Kit (Carbon)",
+  "chassis": "992",
+  "chassisLabel": "992 / GT",
+  "source": "Al Nabooda Porsche Centre (DXB) • 5-day order",
+  "insight": "Order with factory hardware kit (M8x25 Torx bolts). Local dealer stock arrives faster than EU air freight once customs is factored.",
+  "helpful": 48
+ },
+ {
+  "id": "m2",
+  "partNumber": "964-505-983-00",
+  "name": "Front Bumper Lower Rubber Lip Spoiler",
+  "chassis": "air",
+  "chassisLabel": "Air-Cooled (964)",
+  "source": "Porsche Classic Partner Dubai / Rose Passion",
+  "insight": "Essential for desert/speed-bump clearance. Community prefers OEM polyurethane over fiberglass reps—flexes without cracking.",
+  "helpful": 35
+ },
+ {
+  "id": "m3",
+  "partNumber": "991-361-021-82",
+  "name": "Center-Lock Wheel Nut & Socket Adapter",
+  "chassis": "992",
+  "chassisLabel": "992 / GT",
+  "source": "SAMACO Riyadh / Specialist Motorsport",
+  "insight": "Keep a spare 600 Nm aluminum socket in the frunk for track nights at Yas Marina or Lusail. Verify spline wear every 10 removals.",
+  "helpful": 62
+ },
+ {
+  "id": "m4",
+  "partNumber": "982-613-229-00",
+  "name": "718 GT4 Exhaust Valve Vacuum Actuator",
+  "chassis": "718",
+  "chassisLabel": "718 / Cayman",
+  "source": "GCC Dealer Special Order • 7 days",
+  "insight": "Common heat-soak wear item in GCC summers. Replace both left/right actuators together and check silicone vacuum lines.",
+  "helpful": 29
+ }
+]
