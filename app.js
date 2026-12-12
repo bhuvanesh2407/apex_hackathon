@@ -11,7 +11,7 @@ const COLORS = ['#d5001c', '#c9a86a', '#2563eb', '#059669', '#7c3aed', '#ea580c'
 const colorFor = s => COLORS[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const initials = s => String(s || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const PLATFORM = { tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram' };
-const sourceUrl = v => v.platform === 'youtube' ? `https://www.youtube.com/shorts/${v.vid}` : v.platform === 'tiktok' ? `https://www.tiktok.com/@${v.handle}/video/${v.vid}` : '#';
+const sourceUrl = v => v.url || (v.platform === 'youtube' ? `https://www.youtube.com/shorts/${v.vid}` : v.platform === 'tiktok' ? `https://www.tiktok.com/@${v.handle}/video/${v.vid}` : v.platform === 'instagram' ? `https://www.instagram.com/reel/${v.vid}/` : '#');
 
 /* ---------- state ---------- */
 const KEY = 'apex_icons_v2';
@@ -26,6 +26,11 @@ const S = {
   comments: saved0.comments || {},
   userParts: saved0.userParts || [],
   country: saved0.country || null,
+  hidden: new Set(saved0.hidden || []),
+  removed: new Set(saved0.removed || []),
+  myVideos: saved0.myVideos || [],
+  ledger: saved0.ledger || [],
+  creator: saved0.creator || null,
   muted: true,
   feed: 'foryou',
   custom: null,
@@ -34,10 +39,12 @@ const S = {
 const persist = () => localStorage.setItem(KEY, JSON.stringify({
   profile: S.profile, liked: [...S.liked], saved: [...S.saved], following: [...S.following],
   rsvp: [...S.rsvp], helpful: [...S.helpful], comments: S.comments, userParts: S.userParts, country: S.country,
+  hidden: [...S.hidden], removed: [...S.removed], myVideos: S.myVideos, ledger: S.ledger, creator: S.creator,
 }));
 
-let VIDEOS = [], EVENTS = [], PARTS = [], MEMBERS = [];
-const byId = id => VIDEOS.find(v => v.id === id);
+let VIDEOS = [], UNVER = [], EVENTS = [], PARTS = [], MEMBERS = [];
+const byId = id => VIDEOS.find(v => v.id === id) || UNVER.find(v => v.id === id);
+const gone = id => S.hidden.has(id) || S.removed.has(id);
 
 /* ---------- country ---------- */
 const TZ_CC = {'Asia/Dubai':'AE','Asia/Muscat':'OM','Asia/Riyadh':'SA','Asia/Qatar':'QA','Asia/Kuwait':'KW','Asia/Bahrain':'BH','Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Tokyo':'JP','Asia/Seoul':'KR','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY','Asia/Jakarta':'ID','Asia/Bangkok':'TH','Asia/Hong_Kong':'HK','Asia/Shanghai':'CN','Asia/Manila':'PH','Asia/Karachi':'PK','Asia/Istanbul':'TR','Europe/Istanbul':'TR','Asia/Jerusalem':'IL','Africa/Cairo':'EG','Africa/Johannesburg':'ZA','Africa/Lagos':'NG','Europe/London':'GB','Europe/Dublin':'IE','Europe/Berlin':'DE','Europe/Paris':'FR','Europe/Monaco':'MC','Europe/Rome':'IT','Europe/Madrid':'ES','Europe/Amsterdam':'NL','Europe/Brussels':'BE','Europe/Zurich':'CH','Europe/Vienna':'AT','Europe/Stockholm':'SE','Europe/Oslo':'NO','Europe/Copenhagen':'DK','Europe/Helsinki':'FI','Europe/Warsaw':'PL','Europe/Prague':'CZ','Europe/Lisbon':'PT','Europe/Athens':'GR','Europe/Moscow':'RU','Australia/Sydney':'AU','Australia/Melbourne':'AU','Australia/Brisbane':'AU','Australia/Perth':'AU','Australia/Adelaide':'AU','Pacific/Auckland':'NZ','America/Toronto':'CA','America/Vancouver':'CA','America/Montreal':'CA','America/Edmonton':'CA','America/Winnipeg':'CA','America/Halifax':'CA','America/Mexico_City':'MX','America/Sao_Paulo':'BR','America/Argentina/Buenos_Aires':'AR','America/Bogota':'CO','America/Santiago':'CL','America/Lima':'PE'};
@@ -156,7 +163,10 @@ function listFor(feed) {
   if (feed === 'following') return VIDEOS.filter(v => S.following.has(v.handle)).sort((a, b) => (b.published || '').localeCompare(a.published || ''));
   if (feed === 'local') return hotFirst(localList(S.country).list);
   if (feed === 'installs') return hotFirst(VIDEOS.filter(v => v.cats.includes('installs')));
-  return hotFirst(VIDEOS);
+  const out = hotFirst(VIDEOS.filter(v => !v.by));
+  S.myVideos.filter(v => !v.unverified && !gone(v.id)).forEach(v => out.unshift(v));
+  UNVER.filter(v => !gone(v.id)).forEach((v, i) => out.splice(Math.min(out.length, [3, 7, 12, 18, 24, 30][i] ?? 30 + i * 6), 0, v));
+  return out;
 }
 function updateLocalTab() {
   $('#local-flag').textContent = flag(S.country) + ' ';
@@ -187,6 +197,7 @@ function loadFeed(list, startId) {
     toast(l.own ? `${flag(S.country)} ${l.own} videos from ${countryName(S.country)}${l.near ? ` + ${l.near} nearby` : ''}` : `${flag(S.country)} Showing Porsche videos near ${countryName(S.country)}`);
   }
   appendCards(Math.max(BATCH, startIdx + 3));
+  setConf();
   if (startIdx) requestAnimationFrame(() => { feed.scrollTop = startIdx * feed.clientHeight; });
 }
 
@@ -219,6 +230,7 @@ function cardEl(v, i) {
   const chips = [];
   if (part) chips.push(`<button class="vchip" data-action="part" data-id="${v.id}"><span class="ci" style="background:linear-gradient(135deg,#c9a86a,#8a6d36);color:#000">${ic('wrench')}</span><span class="t"><span>${esc(part.name)}</span><small class="mono">OEM # ${esc(part.partNumber)}</small></span></button>`);
   else if (v.cats.includes('installs')) chips.push(`<button class="vchip" data-action="part" data-id="${v.id}"><span class="ci" style="background:#27272a;color:#c9a86a">${ic('help-circle')}</span><span class="t"><span>Know the part?</span><small>Tag the OEM # for the community</small></span></button>`);
+  if (v.unverified) chips.unshift(`<button class="vchip warn" data-action="flag" data-id="${v.id}"><span class="ci">${ic('flag')}</span><span class="t"><span>Not Porsche?</span><small>Flag it for the community</small></span></button>`);
   if (ev) chips.push(`<button class="vchip" data-action="meet" data-ev="${ev.id}"><span class="ci" style="background:rgba(213,0,28,.25);color:#ff5a6e">${ic('map-pin')}</span><span class="t"><span>${esc(ev.title)}</span><small>${esc(ev.date)} · ${esc(ev.city.split(',')[0])}</small></span></button>`);
   const ctry = (v.countries || [])[0];
   el.innerHTML = `
@@ -231,8 +243,9 @@ function cardEl(v, i) {
       <div class="tap"></div>
       <div class="paused-ico"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
       <div class="ftop">
-        <button class="src-badge" data-action="stats" data-id="${v.id}" aria-label="${PLATFORM[v.platform]} stats">${platLogo(v.platform)}<b>${fmt(v.views)}</b></button>
-        ${ctry ? `<span class="geo">${flag(ctry)} ${esc(countryName(ctry))}</span>` : ''}
+        <div class="ftl">${v.by ? `<span class="src-badge apex-post">${apxBadge()}<b>APEX post</b></span>` : `<button class="src-badge" data-action="stats" data-id="${v.id}" aria-label="${PLATFORM[v.platform]} stats">${platLogo(v.platform)}<b>${fmt(v.views)}</b></button>`}
+        ${v.unverified ? `<span class="unv">${ic('scan-eye')} Oriane ${v.oconf}% • Unverified</span>` : ''}</div>
+        <button class="conf-chip" data-action="conf" aria-label="Oriane Sort Confidence">${confRing()}</button>
       </div>
       <div class="lower">
         ${chips.length ? `<div class="chiprow">${chips.join('')}</div>` : ''}
@@ -244,7 +257,7 @@ function cardEl(v, i) {
             </div>
             <div class="whot">
               <span class="h" data-action="creator" data-handle="${esc(v.handle)}">${esc(v.name || v.handle)}${v.verified ? `<span class="vbadge">${ic('badge-check')}</span>` : ''}</span>
-              <small>@${esc(v.handle)} · ${PLATFORM[v.platform]} · ${statDate(v.statsAt)}</small>
+              <small>@${esc(v.handle)}${ctry ? ` · ${flag(ctry)} ${esc(countryName(ctry))}` : ''} · ${statDate(v.statsAt)}</small>
             </div>
           </div>
           <div class="cap" data-action="expand">${cap}</div>
@@ -253,6 +266,7 @@ function cardEl(v, i) {
             <button class="rbtn ${liked ? 'liked' : ''}" data-action="like" data-id="${v.id}" aria-label="Like"><span class="ic">${ic('heart')}</span><span class="n">${fmt(v.likes)}</span></button>
             <button class="rbtn" data-action="comments" data-id="${v.id}" aria-label="Comments"><span class="ic">${ic('message-circle')}</span><span>${fmt(v.comments)}</span></button>
             <button class="rbtn" data-action="share" data-id="${v.id}" aria-label="Share"><span class="ic">${ic('send')}</span><span>${v.shares ? fmt(v.shares) : ''}</span></button>
+            <button class="rbtn flag" data-action="flag" data-id="${v.id}" aria-label="Report"><span class="ic">${ic('flag')}</span></button>
             <button class="rbtn save ${sv ? 'saved' : ''}" data-action="save" data-id="${v.id}" aria-label="Save"><span class="ic">${ic('bookmark')}</span><span class="lbl">${sv ? 'Saved' : 'Save'}</span></button>
           </div>
         </div>
@@ -296,12 +310,14 @@ function openStats(id) {
 /* player control */
 function embedSrc(v) {
   const m = S.muted ? 1 : 0;
+  if (v.platform === 'instagram') return `https://www.instagram.com/reel/${v.vid}/embed/`;
   if (v.platform === 'youtube') return `https://www.youtube.com/embed/${v.vid}?autoplay=1&mute=${m}&playsinline=1&loop=1&playlist=${v.vid}&controls=0&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
   return `https://www.tiktok.com/player/v1/${v.vid}?autoplay=1&loop=1&muted=${m}&controls=0&progress_bar=0&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0&music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=0`;
 }
 function post(card, cmd) {
   const f = $('iframe', card); if (!f || !f.contentWindow) return;
   const v = byId(card.dataset.id);
+  if (v.platform === 'instagram') return;
   if (v.platform === 'youtube') {
     const map = { play: 'playVideo', pause: 'pauseVideo', mute: 'mute', unMute: 'unMute' };
     f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: map[cmd], args: [] }), '*');
@@ -326,6 +342,7 @@ function activate(card) {
   f.title = 'Porsche video by @' + v.handle;
   f.onload = () => {
     if (v.platform === 'youtube') f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: v.id }), '*');
+    if (v.platform === 'instagram') playing(card);
     setTimeout(() => { if (activeCard === card) p.classList.add('ready'); }, 700);
   };
   clearTimeout(card._fallback);
@@ -523,7 +540,7 @@ function openPart(id) {
         <div class="flex items-start justify-between gap-3"><div><div class="font-bold text-[15px]">${esc(part.name)}</div><div class="text-xs text-zinc-400 mt-1">${esc(part.chassisLabel || part.chassis || '')}</div></div><span class="verified">${ic('badge-check')} Verified</span></div>
         <div class="mt-3 flex items-center gap-2"><span class="part-num">${esc(part.partNumber)}</span><button class="pill-btn" data-action="copy-part" data-pn="${esc(part.partNumber)}">${ic('copy')} Copy</button></div>
         ${part.insight ? `<p class="text-[13px] text-zinc-300 mt-3 leading-relaxed">${esc(part.insight)}</p>` : ''}
-        ${priceHtml(part)}
+        ${priceHtml(part)}${tipLinks(part)}
         <div class="text-[11px] text-zinc-500 mt-2">Source: ${esc(part.source || 'Community')}</div>
         <div class="mt-3 pt-3 border-t border-white/5">${posterHtml(part)}</div>
       </div>
@@ -575,6 +592,11 @@ function openOnboarding(next) {
         <label class="field"><span>Country</span><select name="cc">${COUNTRIES.map(c => `<option value="${c}" ${c === (p.cc || S.country) ? 'selected' : ''}>${flag(c)} ${esc(countryLong(c))}</option>`).join('')}</select></label>
       </div>
       <label class="field"><span>City</span><input name="city" maxlength="30" value="${esc(p.city || '')}" placeholder="e.g. Dubai" /></label>
+            <div class="field-group"><span>Your Porsche content <small>(optional)</small></span>
+        <label class="soc-in">${ic('music-2')}<input name="tiktok" maxlength="40" value="${esc(p.tiktok || '')}" placeholder="TikTok username" /></label>
+        <label class="soc-in">${ic('instagram')}<input name="instagram" maxlength="40" value="${esc(p.instagram || '')}" placeholder="Instagram username" /></label>
+        <label class="soc-in">${ic('youtube')}<input name="youtube" maxlength="40" value="${esc(p.youtube || '')}" placeholder="YouTube channel (@handle)" /></label>
+      </div>
       <label class="field"><span>Bio</span><textarea name="bio" rows="2" maxlength="120" placeholder="Track days, air-cooled, PPF nerd…">${esc(p.bio || '')}</textarea></label>
       <button class="pill-btn red w-full justify-center h-11">${S.profile ? 'Save' : 'Create profile'}</button>
     </form>`, body => {
@@ -582,6 +604,7 @@ function openOnboarding(next) {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
       f.handle = f.handle.replace(/^@/, '');
+      ['tiktok', 'instagram', 'youtube'].forEach(k => f[k] = (f[k] || '').trim().replace(/^.*\.com\/@?/, '').replace(/^@/, '').replace(/\/.*$/, ''));
       S.profile = { ...S.profile, ...f, joined: S.profile?.joined || Date.now() }; persist();
       const isNew = !p.handle;
       closeSheet(); updateTabAvatar(); toast(isNew ? 'Welcome to APEX, @' + f.handle : 'Profile saved');
@@ -597,6 +620,7 @@ function updateTabAvatar() {
 
 let profTab = 'saved';
 function renderProfile() {
+  checkVoid(true);
   const root = $('#profile-root');
   const p = S.profile;
   const suggestions = topCreators().filter(c => !S.following.has(c.handle)).slice(0, 10);
@@ -616,8 +640,10 @@ function renderProfile() {
       <div class="text-sm text-zinc-400">@${esc(p.handle)} · ${flag(p.cc || S.country)} ${esc(p.city || countryLong(p.cc || S.country))}</div>
       ${p.bio ? `<p class="text-sm mt-2 text-zinc-200">${esc(p.bio)}</p>` : ''}
       ${badgeRow(p)}
+      ${socialRow(p)}
       ${idCard(p, myPoints())}
-      ${p.owner === 'verified' ? '' : `<button class="verify-cta" data-action="verify-owner">${ic(p.owner === 'pending' ? 'hourglass' : 'shield-check')}<span><b>${p.owner === 'pending' ? 'Ownership review pending' : 'Verify your Porsche'}</b><small>${p.owner === 'pending' ? 'We’ll add the Owner badge once approved' : 'Get the Owner badge and +100 points'}</small></span>${ic('chevron-right')}</button>`}
+      ${passportBar()}
+      ${p.owner === 'verified' ? '' : `<button class="verify-cta" data-action="verify-owner">${ic(p.owner === 'pending' ? 'hourglass' : 'shield-check')}<span><b>${p.owner === 'pending' ? 'Ownership review pending' : 'Verify your Porsche'}</b><small>${p.owner === 'pending' ? 'We’ll add the Owner badge once approved' : 'Get the Owner badge and +100 CREST'}</small></span>${ic('chevron-right')}</button>`}
       <div class="garage-car mt-3"><div class="w-10 h-10 rounded-xl bg-black/40 grid place-items-center text-[#c9a86a]">${ic('car-front')}</div><div><div class="text-[11px] text-zinc-400 font-semibold uppercase tracking-wider">My garage</div><div class="font-bold">${esc(p.car)}</div></div></div>
     </div>` : `
     <div class="prof-banner"><div class="shield">911</div></div>
@@ -625,7 +651,7 @@ function renderProfile() {
       <div class="prof-av bg-zinc-800">${ic('user', '!w-10 !h-10')}</div>
       <h1 class="text-[22px] font-black mt-2">Guest</h1>
       <p class="text-sm text-zinc-400">Create a profile to show your car, comment and RSVP to meets. Your saves and likes are kept on this phone.</p>
-      <div class="join-perks">${apxBadge('lg')}<div><b>Join and get your APEX Member badge</b><small>Founding member number, +50 points to start, Owner badge once your Porsche is verified</small></div></div>
+      <div class="join-perks">${apxBadge('lg')}<div><b>Join and get your APEX Member badge</b><small>Founding member number, +50 CREST to start, Owner badge once your Porsche is verified</small></div></div>
       <button class="pill-btn red h-11 px-5 mt-3" data-action="onboard">${ic('sparkles')} Create profile</button>
     </div>`;
   const stat = (key, n, label) => `<button data-ptab="${key}" class="${profTab === key ? 'on' : ''}"><b>${n}</b><span>${label}</span></button>`;
@@ -634,7 +660,8 @@ function renderProfile() {
   let body;
   if (profTab === 'saved') body = savedL.length ? grid(savedL) : empty('bookmark', 'No saved videos yet', 'Tap the bookmark on any video to save it here.', `<button class="pill-btn red" data-goto="home">${ic('play')} Browse the feed</button>`);
   else if (profTab === 'liked') body = likedL.length ? grid(likedL) : empty('heart', 'No liked videos yet', 'Double-tap a video to like it.');
-  else if (profTab === 'parts') { const mine = p ? S.userParts.filter(x => x.by === p.handle) : []; body = mine.length ? `<div class="p-4 space-y-2">${mine.map(miniPart).join('')}</div>` : empty('wrench', 'No parts posted yet', 'Share an OEM number and price so others can find it. +20 points each.', `<button class="pill-btn red" data-goto="parts">${ic('plus')} Post a part</button>`); }
+  else if (profTab === 'posts') { const mine = S.myVideos.filter(v => !gone(v.id)); body = mine.length ? grid(mine) : empty('link', 'Showcase your Porsche content', 'Paste a TikTok, Instagram or YouTube link. Oriane checks it’s Porsche, then it goes live. +20 CREST.', `<button class="pill-btn red" data-action="submit-url">${ic('link')} Add a video link</button>`); }
+  else if (profTab === 'parts') { const mine = p ? S.userParts.filter(x => x.by === p.handle) : []; body = mine.length ? `<div class="p-4 space-y-2">${mine.map(miniPart).join('')}</div>` : empty('wrench', 'No parts posted yet', 'Share an OEM number and price so others can find it. +20 CREST each.', `<button class="pill-btn red" data-goto="parts">${ic('plus')} Post a part</button>`); }
   else body = followL.length ? `<div class="p-4 space-y-3">${followL.map(c => `<div class="flex items-center gap-3"><img src="${esc(c.avatar)}" referrerpolicy="no-referrer" class="w-12 h-12 rounded-full object-cover bg-zinc-800" /><div class="flex-1 min-w-0" data-action="creator" data-handle="${esc(c.handle)}"><div class="font-bold text-sm truncate">${esc(c.name)}</div><div class="text-xs text-zinc-500">@${esc(c.handle)} · ${fmt(c.followers)} followers</div></div><button class="chip on !py-1.5" data-action="follow-btn" data-handle="${esc(c.handle)}">Following</button></div>`).join('')}</div>`
     : empty('users', 'Not following anyone yet', 'Follow Porsche creators to fill your Following feed.');
   root.innerHTML = `<div class="page !p-0" id="profile-page">
@@ -647,6 +674,7 @@ function renderProfile() {
     </div>
     <div class="ptabs">
       <button data-ptab="saved" class="${profTab === 'saved' ? 'on' : ''}">${ic('bookmark')}<span>Saved</span></button>
+      <button data-ptab="posts" class="${profTab === 'posts' ? 'on' : ''}">${ic('clapperboard')}<span>Posts</span></button>
       <button data-ptab="liked" class="${profTab === 'liked' ? 'on' : ''}">${ic('heart')}<span>Liked</span></button>
       <button data-ptab="parts" class="${profTab === 'parts' ? 'on' : ''}">${ic('wrench')}<span>Parts</span></button>
       <button data-ptab="following" class="${profTab === 'following' ? 'on' : ''}">${ic('users')}<span>Following</span></button>
@@ -796,7 +824,7 @@ function renderParts() {
           <div class="mt-2 flex items-center gap-2 flex-wrap"><span class="part-num">${esc(p.partNumber)}</span><button class="text-zinc-400" data-action="copy-part" data-pn="${esc(p.partNumber)}" aria-label="Copy">${ic('copy', 'w-4 h-4')}</button></div>
         </div>
       </div>
-      ${priceHtml(p)}
+      ${priceHtml(p)}${tipLinks(p)}
       ${p.insight ? `<p class="text-[13px] text-zinc-300 mt-3 leading-relaxed">${esc(p.insight)}</p>` : ''}
       <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/5">
         ${posterHtml(p)}
@@ -837,6 +865,14 @@ document.addEventListener('click', e => {
     case 'creator': openCreator(t.dataset.handle); break;
     case 'expand': { const d = t.closest('.dock'); if (d) { const o = !d.classList.contains('open'); d.classList.toggle('open', o); $('.cap', d).classList.toggle('open', o); } else t.classList.toggle('open'); break; }
     case 'member': openMember(t.dataset.handle); break;
+    case 'flag': openFlag(id); break;
+    case 'flag-go': submitFlag(id, t.dataset.reason); break;
+    case 'conf': openConf(); break;
+    case 'submit-url': requireProfile(openSubmit); break;
+    case 'otp': openOtp(); break;
+    case 'void-test': S.creator.lastActive = Date.now() - 31 * 864e5; persist(); checkVoid(); break;
+    case 'tip': requireProfile(openTip); break;
+    case 'watch-mine': closeSheet(); { const v = byId(id); go('home'); S.feed = 'foryou'; $$('#feed-tabs button').forEach(b => b.classList.toggle('on', b.dataset.feed === 'foryou')); if (S.custom) exitCustom(); loadFeed(listFor('foryou'), v.id); } break;
     case 'verify-owner': openVerify(); break;
     case 'dm': toast('Direct messages arrive with real accounts. Follow to stay connected'); break;
     case 'tag': dQuery = t.dataset.tag; $('#discover-search').value = dQuery; $('#discover-clear').classList.remove('hidden'); go('discover'); break;
@@ -864,6 +900,8 @@ $('#feed').addEventListener('click', e => { const tap = e.target.closest('.tap')
 $('#sheet-backdrop').onclick = closeSheet;
 $('#sound-pill').onclick = () => setMuted(false);
 $('#feed-back').onclick = () => { exitCustom(); };
+$('#btn-url').onclick = () => requireProfile(openSubmit);
+$('#btn-tip').onclick = () => requireProfile(openTip);
 $('#btn-add-tip').onclick = () => openSheet(`<div class="sheet-h"><span>Add a part</span><button data-action="close-sheet">${ic('x')}</button></div>${partForm(null)}`, bindPartForm);
 
 let dT;
@@ -937,7 +975,7 @@ const memberNo = h => '#' + String([...h].reduce((a, c) => (a * 31 + c.charCodeA
 function myPoints() {
   const p = S.profile; if (!p) return 0;
   const nComments = Object.values(S.comments).flat().filter(c => c.h === p.handle).length;
-  return 50 + S.userParts.filter(x => x.by === p.handle).length * 20 + S.helpful.size * 5 + nComments * 2 + S.rsvp.size * 10 + (p.bio && p.city ? 15 : 0) + (p.owner === 'verified' ? 100 : 0);
+  return 50 + S.userParts.filter(x => x.by === p.handle).length * 20 + S.helpful.size * 5 + nComments * 2 + S.rsvp.size * 10 + (p.bio && p.city ? 15 : 0) + (p.owner === 'verified' ? 100 : 0) + S.ledger.reduce((a, x) => a + x.amt, 0);
 }
 function memberFor(h) {
   if (S.profile && h === S.profile.handle) return { ...S.profile, pts: myPoints(), joined: S.profile.joined, me: true };
@@ -947,17 +985,18 @@ function badgeRow(m) {
   const founding = !m.joined || new Date(m.joined) < new Date('2027-06-01');
   const b = [`<span class="bdg member">${apxBadge()} APEX Member</span>`];
   if (founding) b.push(`<span class="bdg founding">${ic('crown')} Founding ${memberNo(m.handle)}</span>`);
+  if (m.me && S.creator && creatorStatus() !== 'void') b.push(`<span class="bdg creator">${ic('clapperboard')} ${esc(tierInfo().name)}</span>`);
   if (m.owner === 'verified') b.push(`<span class="bdg owner">${ic('shield-check')} Owner verified</span>`);
   return `<div class="bdg-row">${b.join('')}</div>`;
 }
 function idCard(m, pts) {
   const t = tierOf(pts), since = new Date(m.joined || Date.now());
   return `<div class="idcard">
-    <div class="idc-top"><span class="idc-logo">APEX <i>//</i> ICONS</span><span class="idc-tier">${esc(t.name)}</span></div>
+    <div class="idc-top"><span class="idc-logo">GARAGE <i>//</i> PASSPORT</span><span class="idc-tier">${esc(t.name)}</span></div>
     <div class="idc-name">${esc(m.name)}</div>
     <div class="idc-meta"><span>${esc(memberNo(m.handle))}</span><span>Since ${since.toLocaleDateString('en', { month: 'short', year: 'numeric' })}</span><span>${esc(m.car || '')}</span></div>
     <div class="idc-bar"><i style="width:${t.pct}%"></i></div>
-    <div class="idc-foot"><b>${pts} pts</b><span>${t.next ? `${t.need} to ${esc(t.next)}` : 'Top tier'}</span></div>
+    <div class="idc-foot"><b>${pts} CREST</b><span>${t.next ? `${t.need} to ${esc(t.next)}` : 'Top tier'}</span></div>
   </div>`;
 }
 function posterHtml(p) {
@@ -990,7 +1029,7 @@ function openMember(h) {
 function openVerify() {
   openSheet(`
     <div class="sheet-h"><span>Verify your Porsche</span><button data-action="close-sheet">${ic('x')}</button></div>
-    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">Verified owners get the <b class="text-white">Owner verified</b> badge, +100 points and priority on meet RSVPs.</p>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">Verified owners get the <b class="text-white">Owner verified</b> badge, +100 CREST and priority on meet RSVPs.</p>
     <ol class="v-steps"><li><b>Photo of your car</b> with a note showing <span class="mono">@${esc(S.profile.handle)}</span> and today’s date.</li><li><b>Registration card</b> with your personal details covered. Only the model and VIN prefix are checked.</li></ol>
     <form id="vform"><label class="v-up">${ic('camera')}<span>Add photos</span><input type="file" accept="image/*" multiple required /></label>
     <button class="pill-btn red w-full justify-center h-11 mt-3">${ic('send')} Submit for review</button></form>`, body => {
@@ -998,9 +1037,284 @@ function openVerify() {
   });
 }
 
+/* ---------- CREST, creator tiers ---------- */
+function creatorStatus() {
+  const c = S.creator; if (!c) return null;
+  if (Date.now() - c.lastActive > 30 * 864e5) return 'void';
+  return S.myVideos.some(v => !v.unverified && !gone(v.id)) ? 'star' : 'creator';
+}
+function tierInfo() {
+  const s = creatorStatus();
+  return s === 'star' ? { name: 'Creator Enthusiast ★', m: 1.5 } : s === 'creator' ? { name: 'Creator', m: 1.25 } : { name: 'Enthusiast', m: 1 };
+}
+function checkVoid(quiet) {
+  if (creatorStatus() !== 'void') return;
+  const c = S.creator; S.creator = null; persist();
+  toast(`Creator badge voided: no post in 30 days. Verify @${c.handle} again to restore it`);
+  if (S.screen === 'profile' && !quiet) renderProfile();
+}
+function award(amt, why) {
+  if (!S.profile) return;
+  const t = tierInfo(), got = Math.round(amt * t.m);
+  S.ledger.push({ amt: got, why, at: Date.now() }); persist();
+  setTimeout(() => toast(`+${got} CREST · ${why}${t.m > 1 ? ` (${t.m}x ${t.name})` : ''}`), 250);
+}
+function passportBar() {
+  const t = tierInfo(), c = S.creator;
+  return `<div class="pp-bar">
+    <div class="pp-t"><small>CREST multiplier</small><b>${esc(t.name)} <span>${t.m}x</span></b>${c ? `<small>${PLATFORM[c.platform]} @${esc(c.handle)} · last post ${Math.max(0, Math.round((Date.now() - c.lastActive) / 864e5))}d ago</small>` : ''}</div>
+    ${c ? `<button class="pp-btn ghost" data-action="void-test">${ic('timer-off')} Test 30-day void</button>` : `<button class="pp-btn" data-action="otp">${ic('key-round')} Creator OTP</button>`}
+  </div>`;
+}
+const SOC = { tiktok: ['music-2', h => 'https://www.tiktok.com/@' + h], instagram: ['instagram', h => 'https://www.instagram.com/' + h], youtube: ['youtube', h => 'https://www.youtube.com/@' + h] };
+function socialRow(p) {
+  const l = Object.keys(SOC).filter(k => p[k]);
+  return `<div class="soc-row">${l.map(k => `<a class="soc" target="_blank" rel="noopener" href="${esc(SOC[k][1](p[k]))}">${ic(SOC[k][0])}@${esc(p[k])}</a>`).join('')}<button class="soc add" data-action="submit-url">${ic('link')} Add video link</button>${l.length ? '' : `<button class="soc add" data-action="onboard">${ic('plus')} Link socials</button>`}</div>`;
+}
+function openOtp() {
+  const p = S.profile;
+  openSheet(`
+    <div class="sheet-h"><span>Creator OTP</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">Prove you own a Porsche content account. Creators earn <b class="text-white">1.25x CREST</b>, and <b class="text-white">1.5x</b> as Creator Enthusiast ★ once one of your Porsche videos passes the Oriane check.</p>
+    <form id="otp1">
+      <div class="seg2">${['tiktok', 'instagram'].map((k, i) => `<label><input type="radio" name="pl" value="${k}" ${i === 0 ? 'checked' : ''} /><span>${ic(SOC[k][0])} ${PLATFORM[k]}</span></label>`).join('')}</div>
+      <label class="field mt-3"><span>Your username</span><input name="h" required maxlength="40" value="${esc(p.tiktok || p.instagram || '')}" placeholder="e.g. gt3_dubai" /></label>
+      <button class="pill-btn red w-full justify-center h-11">${ic('send')} DM me a code</button>
+    </form>`, body => {
+    $('#otp1', body).onsubmit = e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target)); const h = f.h.replace(/^@/, '').trim();
+      e.target.outerHTML = `<form id="otp2">
+        <div class="otp-note">${ic(SOC[f.pl][0])}<span>We sent a 6-digit code from <b>@apex.icons</b> to <b>@${esc(h)}</b>'s ${PLATFORM[f.pl]} DMs.<small>Demo code: <span class="mono">911404</span></small></span></div>
+        <input class="otp-in" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required />
+        <div class="otp-err hidden">That code doesn't match. Check your DMs and try again.</div>
+        <button class="pill-btn red w-full justify-center h-11 mt-3">${ic('badge-check')} Verify</button></form>`;
+      icons();
+      const f2 = $('#otp2'); $('.otp-in', f2).focus();
+      f2.onsubmit = ev => {
+        ev.preventDefault();
+        if (new FormData(f2).get('code').trim() !== '911404') { $('.otp-err', f2).classList.remove('hidden'); f2.classList.remove('shake'); void f2.offsetWidth; f2.classList.add('shake'); return; }
+        S.creator = { platform: f.pl, handle: h, at: Date.now(), lastActive: Date.now() };
+        if (!S.profile[f.pl]) S.profile[f.pl] = h;
+        persist(); closeSheet(); toast(`Verified @${h} · ${tierInfo().name} ${tierInfo().m}x CREST`); renderProfile();
+      };
+    };
+  });
+}
+
+/* ---------- Oriane sort confidence ---------- */
+let confShown = 0, confAnim;
+function confValue() {
+  const base = (S.feed === 'foryou' && !S.custom) ? feedList : listFor('foryou');
+  const w = base.filter(v => !gone(v.id)).slice(0, 40);
+  return w.length ? w.reduce((a, v) => a + (v.oconf || 90), 0) / w.length : 100;
+}
+const confRing = () => `<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="trk"/><circle cx="18" cy="18" r="15.5" class="val" pathLength="100" stroke-dasharray="${confShown.toFixed(1)} 100"/></svg><span><b class="conf-val">${confShown ? confShown.toFixed(1) : '--'}</b><small>sort</small></span>`;
+function setConf() {
+  const to = confValue(), from = confShown || to - 4, t0 = performance.now();
+  cancelAnimationFrame(confAnim);
+  if (confShown && to > confShown + 0.05) $$('.conf-chip').forEach(c => { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); });
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+    confShown = from + (to - from) * e;
+    $$('.conf-chip').forEach(c => { $('.conf-val', c).textContent = confShown.toFixed(1); $('.val', c).setAttribute('stroke-dasharray', confShown.toFixed(1) + ' 100'); c.classList.toggle('low', confShown < 93); });
+    if (k < 1) confAnim = requestAnimationFrame(step);
+  };
+  confAnim = requestAnimationFrame(step);
+}
+function openConf() {
+  const w = feedList.filter(v => !gone(v.id)).slice(0, 40), unv = w.filter(v => v.unverified).length;
+  openSheet(`
+    <div class="sheet-h"><span>Oriane Sort Confidence</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <div class="conf-big"><b>${confValue().toFixed(1)}%</b><span>average Porsche frame match across your next 40 videos</span></div>
+    <div class="conf-stats"><div><b>${w.length - unv}</b><small>Porsche verified</small></div><div><b class="${unv ? 'text-amber-400' : ''}">${unv}</b><small>Unverified</small></div><div><b>${S.removed.size}</b><small>Removed by community</small></div></div>
+    <p class="text-[13px] text-zinc-400 mt-3">Oriane samples frames from every video and scores how sure it is that a Porsche is on screen. Clips under 80% are marked Unverified. Flag the ones that aren't Porsche: once most reviewers agree, the clip is removed for everyone and the score goes up. You earn +15 CREST for each clip removed.</p>
+    <p class="text-[11px] text-zinc-500 mt-2">Prototype: frame scores and community votes are simulated.</p>`);
+}
+
+/* ---------- report / flag ---------- */
+const hashN = s => [...String(s)].reduce((a, c) => (a * 33 + c.charCodeAt(0)) % 100003, 5381);
+const REASONS = [['not-porsche', 'circle-slash', 'Not Porsche content'], ['spam', 'megaphone', 'Spam or promotion'], ['offensive', 'shield-alert', 'Offensive or unsafe'], ['misleading', 'circle-help', 'Wrong car, part or place']];
+function openFlag(id) {
+  const v = byId(id); if (!v) return;
+  openSheet(`
+    <div class="sheet-h"><span>Report this video</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">It disappears from your feed right away. If most reviewers agree, it's removed for everyone.</p>
+    <div class="space-y-2">${REASONS.map(([k, icn, label]) => `<button class="reason" data-action="flag-go" data-id="${esc(id)}" data-reason="${k}">${ic(icn)}<span>${label}</span>${ic('chevron-right')}</button>`).join('')}</div>`);
+}
+function submitFlag(id, reason) {
+  const v = byId(id); if (!v) return;
+  const h = hashN(id);
+  const reviewers = v.unverified ? 40 + h % 30 : 120 + h % 240;
+  const prior = v.unverified ? Math.floor(reviewers / 2) : h % 4;
+  const reports = prior + 1, majority = reports > reviewers / 2;
+  const pct = Math.round(reports / reviewers * 100);
+  if (majority) S.removed.add(id); else S.hidden.add(id);
+  persist();
+  openSheet(`
+    <div class="sheet-h"><span>${majority ? 'Removed for everyone' : 'Hidden for you'}</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <div class="vote">
+      <div class="vote-bar"><i style="width:${Math.min(100, pct)}%" class="${majority ? 'maj' : ''}"></i><span class="mid"></span></div>
+      <div class="vote-l"><span><b>${reports}</b> of ${reviewers} reviewers flagged it</span><span>50% removes</span></div>
+    </div>
+    <p class="text-[13px] text-zinc-300 mt-3">${majority ? 'Your report made it a majority, so this clip is now deleted from APEX for everyone.' : 'Thanks. You won’t see this video again. It stays up for others unless more reviewers flag it.'}</p>
+    <button class="pill-btn red w-full justify-center h-11 mt-4" data-action="close-sheet">Done</button>`);
+  if (majority) award(15, 'Non-Porsche clip removed');
+  removeCard(id);
+}
+function removeCard(id) {
+  VIDEOS = VIDEOS.filter(v => v.id !== id); UNVER = UNVER.filter(v => v.id !== id);
+  const card = $(`.vcard[data-id="${CSS.escape(id)}"]`);
+  const idx = feedList.findIndex(v => v.id === id);
+  if (idx >= 0) feedList.splice(idx, 1);
+  if (!card) return setConf();
+  if (activeCard === card) { stopActive(); activeCard = null; }
+  card.classList.add('removing');
+  setTimeout(() => {
+    observer.unobserve(card); card.remove(); rendered = Math.max(0, rendered - 1);
+    $$('#feed .vcard').forEach((c, i) => c.dataset.idx = i);
+    const vc = visibleCard(); if (vc) { activeCard = null; activate(vc); }
+    setConf();
+  }, 450);
+}
+
+/* ---------- submit a video link ---------- */
+function parseVideoUrl(u) {
+  let m;
+  try { u = new URL(u.trim()); } catch { return null; }
+  const h = u.hostname.replace(/^www\.|^m\./, ''), path = u.pathname;
+  if (/tiktok\.com$/.test(h) && (m = path.match(/@([^/]+)\/(?:video|photo)\/(\d+)/))) return { platform: 'tiktok', vid: m[2], handle: m[1], url: u.href };
+  if (h === 'youtu.be') return { platform: 'youtube', vid: path.slice(1, 12), url: u.href };
+  if (/youtube\.com$/.test(h)) { const id = u.searchParams.get('v') || (path.match(/\/(?:shorts|embed|live)\/([\w-]{11})/) || [])[1]; if (id) return { platform: 'youtube', vid: id, url: u.href }; }
+  if (/instagram\.com$/.test(h) && (m = path.match(/\/(?:reel|reels|p|tv)\/([\w-]+)/))) return { platform: 'instagram', vid: m[1], url: u.href };
+  return null;
+}
+const STRONG = /porsche|911|gt3|gt2|gt4|carrera|cayman|boxster|taycan|macan|cayenne|panamera|targa|918|964|993|996|997|991|992|718|singer|ruf|rwb|weissach|spyder|pdk/gi;
+const WEAK = /\bcar|cars|supercar|exhaust|track|drift|launch|engine|garage|detailing|wrap|ppf|wheels/gi;
+function porscheScore(text) {
+  const n = (text.match(STRONG) || []).length, w = (text.match(WEAK) || []).length;
+  return n ? Math.min(99, 84 + n * 4) : w ? 60 + Math.min(12, w * 4) : 38;
+}
+async function oembed(p) {
+  try {
+    if (p.platform === 'tiktok') return await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(p.url)).then(r => r.json());
+    if (p.platform === 'youtube') return await fetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + p.vid)).then(r => r.json());
+  } catch {}
+  return {};
+}
+function openSubmit() {
+  openSheet(`
+    <div class="sheet-h"><span>Share a Porsche video</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">Paste a TikTok, Instagram or YouTube link. Oriane checks the frames for a Porsche, then it goes straight into For You. <b class="text-white">+20 CREST</b></p>
+    <form id="uform">
+      <label class="field"><span>Video link</span><input name="url" type="url" required inputmode="url" placeholder="https://www.tiktok.com/@you/video/…" /></label>
+      <label class="field"><span>Caption (optional)</span><input name="cap" maxlength="150" placeholder="e.g. 992 GT3 RS sunrise run, Jebel Jais" /></label>
+      <div class="u-err hidden"></div>
+      <button class="pill-btn red w-full justify-center h-11">${ic('scan-eye')} Verify & publish</button>
+    </form>
+    <div id="usteps" class="hidden"></div>`, body => {
+    const form = $('#uform', body);
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(form)), err = $('.u-err', form);
+      const p = parseVideoUrl(f.url);
+      if (!p) { err.textContent = 'Use a full TikTok (/@user/video/…), Instagram (/reel/…) or YouTube link.'; return err.classList.remove('hidden'); }
+      const dup = VIDEOS.concat(UNVER).find(v => v.vid === p.vid);
+      if (dup) { err.innerHTML = `Already on APEX. <button class="underline" data-action="watch-mine" data-id="${dup.id}">Watch it</button>`; return err.classList.remove('hidden'); }
+      form.classList.add('hidden');
+      const st = $('#usteps', body); st.classList.remove('hidden');
+      const steps = ['Fetching the post', 'Sampling 8 frames with Oriane', 'Detecting Porsche models', 'Checking for duplicates'];
+      st.innerHTML = `<div class="u-steps">${steps.map((x, i) => `<div class="u-step" data-i="${i}"><span class="dot"></span>${x}</div>`).join('')}</div>`;
+      const tick = i => { const el = $(`.u-step[data-i="${i}"]`, st); el.classList.add('on'); return new Promise(r => setTimeout(() => { el.classList.add('done'); r(); }, 650)); };
+      const oeP = oembed(p);
+      await tick(0); const oe = await oeP; await tick(1); await tick(2); await tick(3);
+      const text = [oe.title, f.cap, oe.author_name, p.handle].filter(Boolean).join(' ');
+      const conf = porscheScore(text);
+      const me = S.profile;
+      const v = {
+        id: 'u' + Date.now(), platform: p.platform, vid: p.vid, url: p.url,
+        handle: oe.author_unique_id || p.handle || me[p.platform] || me.handle, name: oe.author_name || me.name,
+        title: '', caption: f.cap || oe.title || '', thumb: oe.thumbnail_url || '', avatar: '',
+        views: 0, likes: 0, comments: 0, shares: 0, followers: 0, published: new Date().toISOString(), statsAt: new Date().toISOString(),
+        duration: 0, hashtags: [], cats: [], countries: [me.cc || S.country], er: 0, oconf: conf, by: me.handle, unverified: conf < 80,
+      };
+      if (conf < 50) {
+        st.insertAdjacentHTML('beforeend', `<div class="u-res bad">${ic('circle-slash')}<div><b>Not published · Oriane ${conf}%</b><small>We couldn't find a Porsche in this video. Add a caption naming the car if we missed it.</small></div></div><button class="pill-btn w-full justify-center h-11 mt-3" data-action="submit-url">Try another link</button>`);
+        return icons();
+      }
+      S.myVideos.unshift(v); (v.unverified ? UNVER : VIDEOS).unshift(v);
+      if (S.creator && creatorStatus() !== 'void') S.creator.lastActive = Date.now();
+      persist();
+      st.insertAdjacentHTML('beforeend', (v.unverified
+        ? `<div class="u-res warn">${ic('scan-eye')}<div><b>Published as Unverified · Oriane ${conf}%</b><small>It's in the feed with an Unverified label. The community can flag it if it isn't Porsche.</small></div></div>`
+        : `<div class="u-res ok">${ic('badge-check')}<div><b>Porsche verified · Oriane ${conf}%</b><small>Live at the top of For You.</small></div></div>`)
+        + `<button class="pill-btn red w-full justify-center h-11 mt-3" data-action="watch-mine" data-id="${v.id}">${ic('play')} Watch in feed</button>`);
+      icons();
+      if (!v.unverified) award(20, 'Porsche video verified');
+    };
+  });
+}
+
+/* ---------- part tips ---------- */
+const SUB = 'ApexIconsPorsche';
+const domainOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const redditUrl = p => `https://www.reddit.com/r/${SUB}/submit?url=${encodeURIComponent(p.url)}&title=${encodeURIComponent(`[${p.partNumber}] ${p.name} (${p.chassisLabel || p.chassis})`)}`;
+function tipLinks(p) {
+  if (!p.url) return '';
+  return `<div class="tip-links"><a href="${esc(p.url)}" target="_blank" rel="noopener">${ic('external-link')} ${esc(domainOf(p.url))}</a><a href="${esc(redditUrl(p))}" target="_blank" rel="noopener" class="rd">${ic('message-square-share')} r/${SUB}</a></div>`;
+}
+const CHASSIS = ['992', '991', '997', '996', '993', '964', '718', 'Taycan', 'Cayenne', 'Macan', 'Panamera'];
+function openTip() {
+  openSheet(`
+    <div class="sheet-h"><span>Tip a part listing</span><button data-action="close-sheet">${ic('x')}</button></div>
+    <p class="text-[13px] text-zinc-400 -mt-1 mb-3">Found a part online? Paste the listing, tag its OEM number and we'll share it to <b class="text-white">r/${SUB}</b>. <b class="text-white">+25 CREST</b> social impact.</p>
+    <form id="tform">
+      <label class="field"><span>Listing URL</span><input name="url" type="url" required inputmode="url" placeholder="https://www.pelicanparts.com/…" /></label>
+      <label class="field"><span>OEM part #</span><input name="pn" required class="mono" minlength="6" maxlength="24" placeholder="e.g. 992.111.051.00" /></label>
+      <label class="field"><span>Part name</span><input name="pname" required maxlength="80" placeholder="Filled from the link" /></label>
+      <div class="grid grid-cols-3 gap-3">
+        <label class="field"><span>Chassis</span><select name="chassis">${CHASSIS.map(c => `<option>${c}</option>`).join('')}</select></label>
+        <label class="field"><span>Price</span><input name="price" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional" /></label>
+        <label class="field"><span>Currency</span><select name="cur">${CURS.map(c => `<option ${c === localCur() ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      </div>
+      <button class="pill-btn red w-full justify-center h-11">${ic('link-2')} Tag & share</button>
+    </form>`, body => {
+    const form = $('#tform', body), F = n => form.elements[n];
+    F('url').oninput = () => {
+      try {
+        const u = new URL(F('url').value);
+        const segs = u.pathname.split('/').filter(x => x && !/^\d+$/.test(x) && x.length > 3);
+        const pn = F('url').value.match(/\b(9\d{2}|7\d{2})[.\-]?\d{3}[.\-]?\d{3}[.\-]?[A-Z0-9]{2}\b/i);
+        if (pn && !F('pn').value) F('pn').value = pn[0];
+        const slug = decodeURIComponent(segs.pop() || '').replace(pn ? pn[0] : /$^/, '').replace(/\.(html?|php|aspx?)$/i, '').replace(/[-_+]+/g, ' ').trim();
+        if (slug && !F('pname').dataset.touched) F('pname').value = slug.replace(/\b\w/g, c => c.toUpperCase()).slice(0, 80);
+
+        const ch = CHASSIS.find(c => F('url').value.toLowerCase().includes(c.toLowerCase())); if (ch) F('chassis').value = ch;
+      } catch {}
+    };
+    F('pname').oninput = () => F('pname').dataset.touched = 1;
+    form.onsubmit = e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(form));
+      const part = { id: 'u' + Date.now(), partNumber: f.pn.trim().toUpperCase(), name: f.pname.trim(), chassis: f.chassis, chassisLabel: f.chassis, source: domainOf(f.url), url: f.url, by: S.profile.handle,
+        price: +f.price > 0 ? { amount: +f.price, currency: f.cur } : null, insight: '', helpful: 0, pending: true };
+      S.userParts.unshift(part); persist();
+      openSheet(`
+        <div class="sheet-h"><span>Tip shared</span><button data-action="close-sheet">${ic('x')}</button></div>
+        <div class="u-res ok">${ic('badge-check')}<div><b>${esc(part.partNumber)} tagged</b><small>${esc(part.name)} · from ${esc(part.source)}. It's in Part Market and linked to r/${SUB}.</small></div></div>
+        <a class="pill-btn w-full justify-center h-11 mt-3" target="_blank" rel="noopener" href="${esc(redditUrl(part))}">${ic('message-square-share')} Post it on r/${SUB}</a>
+        <button class="pill-btn red w-full justify-center h-11 mt-2" data-action="goto-part" data-pn="${esc(part.partNumber)}">${ic('wrench')} See it in Part Market</button>`);
+      award(25, 'Part tip social impact');
+      if (S.screen === 'parts') renderParts();
+    };
+  });
+}
+
 async function boot() {
   const [v, ev, mk] = await Promise.all(['data/videos.json', 'data/eventsData.json', 'data/marketData.json'].map(u => fetch(u).then(r => r.json())));
-  VIDEOS = v; EVENTS = ev; PARTS = mk;
+  const all = S.myVideos.concat(v).filter(x => !gone(x.id));
+  VIDEOS = all.filter(x => !x.unverified); UNVER = all.filter(x => x.unverified); EVENTS = ev; PARTS = mk;
+  checkVoid(true);
   MEMBERS = await fetch('data/members.json').then(r => r.json()).catch(() => []);
   loadFx();
   if (!S.country) { S.country = detectCountry(); persist(); }
