@@ -81,12 +81,22 @@ function go(screen) {
   if (S.screen === 'home' && screen !== 'home') pauseActive();
   S.screen = screen;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
+  $('#screen-' + screen)?.querySelector('.page')?.scrollTo(0, 0);
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.goto === screen));
   if (screen === 'home') resumeActive();
   if (screen === 'discover') renderDiscover();
   if (screen === 'meets') renderMeets();
   if (screen === 'parts') renderParts();
   if (screen === 'profile') renderProfile();
+  reveal($('#screen-' + screen));
+}
+let revealIO;
+function reveal(root) {
+  if (!root) return;
+  revealIO = revealIO || new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); revealIO.unobserve(en.target); } }), { threshold: 0.08 });
+  const items = root.querySelectorAll('.page > *:not(.rv), .page-body > *:not(.rv), #meet-list > *:not(.rv), #part-list > *:not(.rv), #profile-page > *:not(.rv)');
+  let i = 0;
+  items.forEach(el => { if (el.id === 'profile-page') return; el.classList.add('rv'); el.style.setProperty('--d', Math.min(i++, 8) * 55 + 'ms'); revealIO.observe(el); });
 }
 
 /* ---------- sheet ---------- */
@@ -230,8 +240,7 @@ function cardEl(v, i) {
       <button class="src-badge" data-action="stats" data-id="${v.id}" aria-label="${PLATFORM[v.platform]} stats">${platLogo(v.platform)}<span>stats</span></button>
     </div>
     <div class="meta">
-      ${isHot(v) ? `<button class="hot-pill" data-action="stats" data-id="${v.id}">🔥 ${HOT_RANK.get(v.id) <= 10 ? `#${HOT_RANK.get(v.id)} Trending` : 'Trending'} <span>${v.er}% engagement</span></button>` : ''}
-      <div class="who"><span data-action="creator" data-handle="${esc(v.handle)}">@${esc(v.handle)}</span>${v.verified ? `<span class="vbadge">${ic('badge-check')}</span>` : ''}${v.cats.includes('installs') ? '<span class="badge">INSTALL</span>' : ''}${(v.countries || []).slice(0, 1).map(c => `<span class="badge">${flag(c)} ${esc(countryName(c))}</span>`).join('')}</div>
+      <div class="who"><span data-action="creator" data-handle="${esc(v.handle)}">@${esc(v.handle)}</span>${v.verified ? `<span class="vbadge">${ic('badge-check')}</span>` : ''}${(v.countries || []).slice(0, 1).map(c => `<span class="badge">${flag(c)} ${esc(countryName(c))}</span>`).join('')}</div>
       <div class="cap" data-action="expand">${cap}</div>
       <div class="tags">${v.hashtags.slice(0, 4).map(h => `<span data-action="tag" data-tag="${esc(h)}">${esc(h)}</span>`).join('')}</div>
       <button class="src" data-action="stats" data-id="${v.id}">${platLogo(v.platform)}<span><b>${fmt(v.views)}</b> views on ${PLATFORM[v.platform]} · ${v.live ? 'live ' : ''}${statDate(v.statsAt)}</span>${ic('chevron-right')}</button>
@@ -291,8 +300,10 @@ function post(card, cmd) {
 function activate(card) {
   if (activeCard === card) return;
   stopActive();
-  activeCard = card;
+  $$('.vcard.act').forEach(c => c.classList.remove('act'));
+  activeCard = card; card.classList.add('act');
   const v = byId(card.dataset.id);
+  if (v.hasComments) fetchComments(v.id);
   if (S.screen !== 'home') return;
   card.classList.add('loading'); card.classList.remove('paused');
   const p = $('.player', card);
@@ -422,12 +433,12 @@ function requireProfile(next) {
 }
 
 const COMMENT_CACHE = {};
-const PAGE = 12;
+const PAGE = 5, MAX_COMMENTS = 10;
 async function fetchComments(id) {
   if (COMMENT_CACHE[id]) return COMMENT_CACHE[id];
   const v = byId(id);
   if (!v.hasComments) return (COMMENT_CACHE[id] = []);
-  try { COMMENT_CACHE[id] = await fetch(`data/comments/${id}.json`).then(r => r.ok ? r.json() : []); } catch { COMMENT_CACHE[id] = []; }
+  try { COMMENT_CACHE[id] = (await fetch(`data/comments/${id}.json`).then(r => r.ok ? r.json() : [])).slice(0, MAX_COMMENTS); } catch { COMMENT_CACHE[id] = []; }
   return COMMENT_CACHE[id];
 }
 const skeleton = n => Array.from({ length: n }, () => '<div class="comment"><div class="ca sk"></div><div class="flex-1"><div class="sk h-3 w-24 rounded"></div><div class="sk h-3 w-4/5 rounded mt-2"></div></div></div>').join('');
@@ -460,7 +471,7 @@ function openComments(id, tab) {
         box.insertAdjacentHTML('beforeend', list.slice(shown, shown + PAGE).map(platComment).join(''));
         shown += PAGE;
         if (shown < list.length) { box.insertAdjacentHTML('beforeend', `<div class="sentinel">${skeleton(2)}</div>`); io.observe($('.sentinel', box)); }
-        else box.insertAdjacentHTML('beforeend', `<div class="text-center text-xs text-zinc-500 py-4">Top ${list.length} comments by likes · <a class="underline" href="${sourceUrl(v)}" target="_blank" rel="noopener">see all on ${plat}</a></div>`);
+        else box.insertAdjacentHTML('beforeend', `<div class="more-on">${v.comments > list.length ? `<span>Showing top ${list.length} of ${fmt(v.comments)}</span>` : ''}<a class="pill-btn white" href="${sourceUrl(v)}" target="_blank" rel="noopener">${platLogo(v.platform)} View more on ${plat}</a></div>`);
         icons();
       };
       const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { io.disconnect(); setTimeout(more, 250); } }), { root: box });
@@ -618,9 +629,10 @@ function renderProfile() {
       <button data-ptab="following" class="${profTab === 'following' ? 'on' : ''}">${ic('users')}<span>Following</span></button>
     </div>
     <div class="min-h-[240px]">${body}</div>
-    ${suggestions.length ? `<div class="px-4 pb-6"><h2 class="section-title">Porsche creators to follow</h2><div class="creator-rail">${suggestions.map(creatorHtml).join('')}</div></div>` : ''}
+    ${suggestions.length ? `<div class="px-4 pb-6 fade-top"><h2 class="section-title">Porsche creators to follow</h2><div class="creator-rail">${suggestions.map(creatorHtml).join('')}</div></div>` : ''}
   </div>`;
   icons();
+  reveal($('#screen-profile'));
 }
 
 /* ---------- creators ---------- */
@@ -674,7 +686,7 @@ function discoverList() {
 function renderDiscover(reset = true) {
   $('#discover-chips').innerHTML = DCHIPS.map(c => `<button class="chip ${c[0] === dChip ? 'on' : ''}" data-dchip="${c[0]}">${c[1]}</button>`).join('');
   const hot = [...HOT_RANK.entries()].sort((a, b) => a[1] - b[1]).slice(0, 10).map(([id]) => byId(id));
-  $('#hot-rail').innerHTML = hot.map((v, i) => `<button class="hot-card" data-action="open-grid" data-id="${v.id}" data-ctx="hot"><img src="${esc(v.thumb)}" referrerpolicy="no-referrer" loading="lazy" /><span class="rank">${i + 1}</span><span class="hc-meta"><span class="hc-er">🔥 ${v.er}%</span><span class="hc-h">@${esc(v.handle)}</span><span class="hc-v">${platLogo(v.platform)} ${fmt(v.views)} views · ${fmt(v.likes)} likes</span></span></button>`).join('');
+  $('#hot-rail').innerHTML = hot.map((v, i) => `<button class="hot-card" style="--d:${i * 60}ms" data-action="open-grid" data-id="${v.id}" data-ctx="hot"><img src="${esc(v.thumb)}" referrerpolicy="no-referrer" loading="lazy" onload="this.classList.add('ld')" /><span class="rank">${i + 1}</span><span class="hc-meta"><span class="hc-er">🔥 ${v.er}%</span><span class="hc-h">@${esc(v.handle)}</span><span class="hc-v">${platLogo(v.platform)} ${fmt(v.views)} views · ${fmt(v.likes)} likes</span></span></button>`).join('');
   const cr = topCreators().slice(0, 14);
   $('#creator-rail').innerHTML = cr.map(creatorHtml).join('');
   if (reset) { dList = discoverList(); dShown = 0; $('#discover-grid').innerHTML = ''; }
@@ -690,7 +702,7 @@ function moreDiscover() {
   $('#discover-more').textContent = !dList.length ? 'No videos match. Try another search.' : dShown < dList.length ? 'Loading more…' : 'That’s every match.';
   icons();
 }
-const gridCell = (v, ctx) => `<button class="gcell" data-action="open-grid" data-id="${v.id}" data-ctx="${esc(ctx)}"><img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" /><span class="pf">${ic(v.platform === 'youtube' ? 'youtube' : 'music-2')}</span><span class="v"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>${fmt(v.views)}</span>${isHot(v) ? '<span class="hot-dot">🔥</span>' : ''}</button>`;
+const gridCell = (v, ctx) => `<button class="gcell" data-action="open-grid" data-id="${v.id}" data-ctx="${esc(ctx)}"><img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('ld')" /><span class="pf">${ic(v.platform === 'youtube' ? 'youtube' : 'music-2')}</span><span class="v"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>${fmt(v.views)}</span>${isHot(v) ? '<span class="hot-dot">🔥</span>' : ''}</button>`;
 
 function openFeedWith(list, id, title) {
   S.custom = { title };
