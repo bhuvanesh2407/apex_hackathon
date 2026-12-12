@@ -18,21 +18,24 @@
 <body>
   <div class="desk-bg"></div>
 
-  <aside class="desk-panel">
-    <div class="brand-mark">A</div>
-    <h1>APEX <span>//</span> ICONS</h1>
-    <p>The global Porsche social feed. Watch, learn installs, find the part and meet the community in your country.</p>
-    <ul>
-      <li><i data-lucide="play-circle"></i> Real Porsche videos from TikTok and YouTube</li>
-      <li><i data-lucide="wrench"></i> Install clips linked to OEM part numbers</li>
-      <li><i data-lucide="globe-2"></i> A local feed for the country you're in</li>
-      <li><i data-lucide="users"></i> Follow creators and build your garage profile</li>
-    </ul>
-    <div class="desk-hint"><i data-lucide="smartphone"></i> Best on your phone: open this link there.</div>
-  </aside>
+  <nav class="desk-rail" id="desk-rail">
+    <div class="dr-logo"><span class="brand-mark">A</span><b>APEX <i>//</i> ICONS</b></div>
+    <button data-goto="home" class="on"><i data-lucide="home"></i><span>Home</span></button>
+    <button data-goto="discover"><i data-lucide="compass"></i><span>Discover</span></button>
+    <button data-action="open-model" id="desk-models"><i data-lucide="car-front"></i><span>Porsche models</span></button>
+    <button data-goto="meets"><i data-lucide="calendar-days"></i><span>Meets</span></button>
+    <button data-goto="parts"><i data-lucide="wrench"></i><span>Parts</span></button>
+    <button id="desk-url"><i data-lucide="square-plus"></i><span>Share a video</span></button>
+    <button data-goto="profile"><span class="tab-avatar" id="desk-avatar"><i data-lucide="user"></i></span><span>Profile</span></button>
+  </nav>
+  <div class="desk-stories" id="desk-stories"></div>
+  <aside class="desk-side" id="desk-side"></aside>
 
   <div id="app" class="app">
     <div class="ambient"><i></i><i></i><i></i></div>
+    <div class="dev-status" aria-hidden="true"><span>9:41</span><span class="dsi"><i data-lucide="signal"></i><i data-lucide="wifi"></i><i data-lucide="battery-full"></i></span></div>
+    <div class="dev-island" aria-hidden="true"></div>
+    <div class="dev-home" aria-hidden="true"></div>
     <!-- Screens -->
     <section id="screen-home" class="screen active">
       <header class="feed-top">

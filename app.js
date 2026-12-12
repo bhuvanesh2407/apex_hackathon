@@ -91,6 +91,8 @@ function go(screen) {
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
   $('#screen-' + screen)?.querySelector('.page')?.scrollTo(0, 0);
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.goto === (screen === 'models' ? 'home' : screen)));
+  $$('#desk-rail [data-goto]').forEach(b => b.classList.toggle('on', b.dataset.goto === screen));
+  $('#desk-models')?.classList.toggle('on', screen === 'models');
   if (screen === 'home') resumeActive();
   if (screen === 'discover') renderDiscover();
   if (screen === 'models') renderModels();
@@ -1405,6 +1407,37 @@ async function boot() {
   icons();
   const q = new URLSearchParams(location.search).get('screen');
   if (q) go(q);
+  renderDesk();
 }
+
+/* ---------- desktop: Instagram-style rail, model stories, suggestions ---------- */
+const DESK = matchMedia('(min-width:900px)');
+function renderDesk() {
+  if (!DESK.matches || !VIDEOS.length) return;
+  const st = $('#desk-stories');
+  if (!st.childElementCount) st.innerHTML = MODELS.map(m => { const v = modelVideos(m)[0]; return `<button class="ds-story" data-action="open-model" data-model="${m.id}" style="--hue:${m.hue}"><span class="ds-ring">${v ? `<img src="${esc(v.thumb)}" referrerpolicy="no-referrer" loading="lazy" alt="" />` : ''}</span><span class="ds-n">${esc(m.name.split(' ·')[0].replace(' & ', ' '))}</span></button>`; }).join('');
+  const p = S.profile, da = $('#desk-avatar');
+  if (p) { da.style.background = colorFor(p.handle); da.textContent = initials(p.name); }
+  const me = p
+    ? `<div class="ds-me"><span class="ds-av" style="background:${colorFor(p.handle)}">${esc(initials(p.name))}</span><div class="ds-t"><b>${esc(p.handle)} ${apxBadge()}</b><small>${esc(p.name)}${p.car ? ' · ' + esc(p.car) : ''}</small></div><button class="ds-link" data-goto="profile">Profile</button></div>`
+    : `<div class="ds-me"><span class="ds-av guest">${ic('user')}</span><div class="ds-t"><b>Guest</b><small>Join to post and earn CREST</small></div><button class="ds-link" data-goto="profile">Join</button></div>`;
+  const sug = topCreators().filter(c => !S.following.has(c.handle)).slice(0, 6);
+  const circles = MODELS.filter(m => S.models.has(m.id));
+  $('#desk-side').innerHTML = me +
+    `<div class="ds-h"><span>Suggested for you</span><button data-goto="discover">See all</button></div>` +
+    sug.map(c => `<div class="ds-row"><img src="${esc(c.avatar)}" referrerpolicy="no-referrer" loading="lazy" alt="" data-action="creator" data-handle="${esc(c.handle)}" /><div class="ds-t" data-action="creator" data-handle="${esc(c.handle)}"><b>${esc(c.handle)}</b><small>${fmt(c.followers)} followers · ${c.count} videos</small></div><button class="ds-link" data-action="follow-btn" data-handle="${esc(c.handle)}">Follow</button></div>`).join('') +
+    (circles.length ? `<div class="ds-h"><span>Your Porsche circles</span></div><div class="ds-chips">${circles.map(m => `<button data-action="open-model" data-model="${m.id}" style="--hue:${m.hue}">${esc(m.name)}</button>`).join('')}</div>` : '') +
+    `<div class="ds-foot">About · Meets · Parts · Creators · CREST rewards · Privacy · Terms<br>Prototype data from TikTok and YouTube via Oriane<br><br>© 2026 APEX // ICONS</div>`;
+  icons();
+}
+function fitPhone() {
+  const top = innerHeight >= 940 ? 118 : 24;
+  document.body.style.setProperty('--s', Math.min(1, (innerHeight - top - 24) / 956).toFixed(4));
+}
+fitPhone(); addEventListener('resize', fitPhone);
+$('#desk-url').onclick = () => $('#btn-url').click();
+document.addEventListener('click', () => setTimeout(renderDesk, 0));
+DESK.addEventListener?.('change', renderDesk);
+
 boot();
 })();
