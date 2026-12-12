@@ -93,7 +93,7 @@ function go(screen) {
 let revealIO;
 function reveal(root) {
   if (!root) return;
-  revealIO = revealIO || new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); revealIO.unobserve(en.target); } }), { threshold: 0.08 });
+  revealIO = revealIO || new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); revealIO.unobserve(en.target); } }), { threshold: 0, rootMargin: '0px 0px -30px 0px' });
   const items = root.querySelectorAll('.page > *:not(.rv), .page-body > *:not(.rv), #meet-list > *:not(.rv), #part-list > *:not(.rv), #profile-page > *:not(.rv)');
   let i = 0;
   items.forEach(el => { if (el.id === 'profile-page') return; el.classList.add('rv'); el.style.setProperty('--d', Math.min(i++, 8) * 55 + 'ms'); revealIO.observe(el); });
@@ -859,11 +859,26 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseActive(); else if (S.screen === 'home') resumeActive(); });
 
 /* ---------- boot ---------- */
+/* liquid-glass lens that slides under the active tab */
+function moveLens(nav) {
+  const lens = nav && nav.querySelector('.lens'), on = nav && nav.querySelector('button.on');
+  if (!lens || !on || !nav.offsetWidth) return;
+  lens.style.width = on.offsetWidth + 'px';
+  lens.style.transform = `translateX(${on.offsetLeft}px)`;
+  lens.classList.add('ready');
+}
+function watchLens(sel) {
+  const nav = $(sel); if (!nav) return;
+  new MutationObserver(() => requestAnimationFrame(() => moveLens(nav))).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true });
+  addEventListener('resize', () => moveLens(nav));
+  setTimeout(() => moveLens(nav), 60); document.fonts?.ready.then(() => moveLens(nav));
+}
 async function boot() {
   const [v, ev, mk] = await Promise.all(['data/videos.json', 'data/eventsData.json', 'data/marketData.json'].map(u => fetch(u).then(r => r.json())));
   VIDEOS = v; EVENTS = ev; PARTS = mk;
   if (!S.country) { S.country = detectCountry(); persist(); }
   computeHot(); updateLocalTab();
+  watchLens('#tabbar'); watchLens('#feed-tabs');
   observer = new IntersectionObserver(entries => {
     entries.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.65) activate(en.target); });
   }, { root: $('#feed'), threshold: [0.65] });
