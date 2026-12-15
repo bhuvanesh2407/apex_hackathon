@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX // ICONS — Seed Financial Model & Live Activity Simulator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #08090c;
+      color: #f3f4f6;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    input[type="range"] {
+      accent-color: #d5001c;
+    }
+    .card-surface {
+      background: linear-gradient(145deg, rgba(20, 22, 29, 0.96), rgba(13, 15, 20, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .guards-glow {
+      box-shadow: 0 0 24px rgba(213, 0, 28, 0.16);
+    }
+    .gold-glow {
+      box-shadow: 0 0 20px rgba(201, 162, 39, 0.14);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #0d0f14; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #2d323e; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#d5001c] selection:text-white">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#08090c]/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#d5001c] text-white font-extrabold tracking-tight shadow-lg">
+          A//I
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-bold tracking-wider text-white sm:text-base">APEX // ICONS</h1>
+            <span class="rounded-full border border-[#c9a227]/40 bg-[#c9a227]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#e5c158]">
+              Seed Pitch Model
+            </span>
+          </div>
+          <p class="text-xs text-gray-400">GCC Beachhead &rarr; Global Club Expansion &bull; Live Activity Simulator</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141a] p-1">
+        <button id="tab-split" class="tab-btn rounded-md bg-[#d5001c] px-3 py-1.5 text-xs font-semibold text-white transition" data-view="split">
+          Split View
+        </button>
+        <button id="tab-finance" class="tab-btn rounded-md px-3 py-1.5 text-xs font-semibold text-gray-400 hover:text-white transition" data-view="finance">
+          Financial Model
+        </button>
+        <button id="tab-sim" class="tab-btn rounded-md px-3 py-1.5 text-xs font-semibold text-gray-400 hover:text-white transition" data-view="sim">
+          User Simulator
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+    <!-- Verified Market Anchors Strip -->
+    <section class="card-surface rounded-xl p-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5">
+        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-300">
+          <i data-lucide="shield-check" class="h-4 w-4 text-emerald-400"></i>
+          <span>Verified Grounding Anchors (2025–2026)</span>
+        </div>
+        <span class="text-[11px] text-gray-400">Model defaults anchor directly to Porsche Newsroom &amp; Oriane Retina benchmarks</span>
+      </div>
+      <div class="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 text-xs">
+        <div class="rounded-lg bg-white/[0.03] px-3 py-2 border border-white/5">
+          <div class="text-gray-400">Icons of Porsche (Dubai)</div>
+          <div class="mt-0.5 font-bold text-white">30,000+ Visitors</div>
+          <div class="text-[10px] text-emerald-400">1,000+ Cars &bull; 50+ Clubs</div>
+        </div>
+        <div class="rounded-lg bg-white/[0.03] px-3 py-2 border border-white/5">
+          <div class="text-gray-400">PME Deliveries (2025)</div>
+          <div class="mt-0.5 font-bold text-white">9,628 New Cars</div>
+          <div class="text-[10px] text-[#e5c158]">+55% vs 2020 &bull; 23% 911</div>
+        </div>
+        <div class="rounded-lg bg-white/[0.03] px-3 py-2 border border-white/5">
+          <div class="text-gray-400">Global Deliveries (2025)</div>
+          <div class="mt-0.5 font-bold text-white">279,449 Cars</div>
+          <div class="text-[10px] text-sky-400">NA 86.2k &bull; EU+DE 96.3k</div>
+        </div>
+        <div class="rounded-lg bg-white/[0.03] px-3 py-2 border border-white/5">
+          <div class="text-gray-400">Official Porsche Clubs</div>
+          <div class="mt-0.5 font-bold text-white">~700 Clubs / 240k+</div>
+          <div class="text-[10px] text-gray-400">86 Countries (PCA 100k)</div>
+        </div>
+        <div class="col-span-2 sm:col-span-1 rounded-lg bg-white/[0.03] px-3 py-2 border border-white/5">
+          <div class="text-gray-400">Oriane Retina AI</div>
+          <div class="mt-0.5 font-bold text-white">$60 / 100k Videos</div>
+          <div class="text-[10px] text-emerald-400">1,000x Cost Reduction</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Live KPI Cards -->
+    <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="card-surface guards-glow rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-gray-400">
+          <span>Month 18 Annualized Run-Rate</span>
+          <i data-lucide="trending-up" class="h-4 w-4 text-[#d5001c]"></i>
+        </div>
+        <div id="kpi-arr" class="mono mt-1.5 text-2xl font-bold text-white">$0</div>
+        <div id="kpi-arr-sub" class="mt-1 text-xs text-emerald-400">+0% vs M6</div>
+      </div>
+
+      <div class="card-surface rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-gray-400">
+          <span>Month 18 Active Users (MAU)</span>
+          <i data-lucide="users" class="h-4 w-4 text-sky-400"></i>
+        </div>
+        <div id="kpi-mau" class="mono mt-1.5 text-2xl font-bold text-white">0</div>
+        <div id="kpi-mau-sub" class="mt-1 text-xs text-gray-400">GCC + Global Clubs</div>
+      </div>
+
+      <div class="card-surface rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-gray-400">
+          <span>M18 Gross Margin &amp; Cash Left</span>
+          <i data-lucide="landmark" class="h-4 w-4 text-[#e5c158]"></i>
+        </div>
+        <div id="kpi-margin" class="mono mt-1.5 text-2xl font-bold text-white">0%</div>
+        <div id="kpi-cash-sub" class="mt-1 text-xs text-gray-400">Runway: 18+ mos</div>
+      </div>
+
+      <div class="card-surface gold-glow rounded-xl p-4">
+        <div class="flex items-center justify-between text-xs text-gray-400">
+          <span>Live Sim Value &amp; Oriane Sort</span>
+          <i data-lucide="cpu" class="h-4 w-4 text-emerald-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpi-sim-rev" class="mono text-2xl font-bold text-emerald-400">$0</span>
+          <span id="kpi-oriane-conf" class="mono text-xs font-semibold text-[#e5c158]">91.4% Conf</span>
+        </div>
+        <div id="kpi-sim-sub" class="mt-1 text-xs text-gray-400">0 simulated actions</div>
+      </div>
+    </section>
+
+    <!-- Main Content Grid -->
+    <div id="main-grid" class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <!-- LEFT: FINANCIAL MODEL -->
+      <section id="panel-finance" class="space-y-4 lg:col-span-7">
+        <div class="card-surface rounded-xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">18-Month Seed Financial Model</h2>
+              <p class="text-xs text-gray-400">Adjust GCC &amp; Global expansion drivers to stress-test unit economics</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button class="preset-btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-gray-300 hover:bg-white/10" data-preset="conservative">Conservative</button>
+              <button class="preset-btn rounded-lg border border-[#d5001c] bg-[#d5001c]/20 px-2.5 py-1 text-xs font-semibold text-white" data-preset="base">Base ($1.5M)</button>
+              <button class="preset-btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-gray-300 hover:bg-white/10" data-preset="aggressive">Aggressive</button>
+            </div>
+          </div>
+
+          <!-- Sliders Grid -->
+          <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-seed" class="text-gray-300">Seed Capital Raised</label>
+                <span id="val-seed" class="mono font-semibold text-white">$1.50M</span>
+              </div>
+              <input id="inp-seed" type="range" min="1.0" max="2.5" step="0.1" value="1.5" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-gcc" class="text-gray-300">GCC Festival Capture (of 30k)</label>
+                <span id="val-gcc" class="mono font-semibold text-white">35%</span>
+              </div>
+              <input id="inp-gcc" type="range" min="15" max="60" step="1" value="35" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-global" class="text-gray-300">Global Club Onboarding (of 240k)</label>
+                <span id="val-global" class="mono font-semibold text-white">10%</span>
+              </div>
+              <input id="inp-global" type="range" min="2" max="25" step="1" value="10" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-parts-conv" class="text-gray-300">OEM Parts Affiliate Conv %</label>
+                <span id="val-parts-conv" class="mono font-semibold text-white">6.5%</span>
+              </div>
+              <input id="inp-parts-conv" type="range" min="2.0" max="15.0" step="0.5" value="6.5" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-aov" class="text-gray-300">Avg OEM Part Order (8% Take)</label>
+                <span id="val-aov" class="mono font-semibold text-white">$850</span>
+              </div>
+              <input id="inp-aov" type="range" min="350" max="2200" step="50" value="850" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-merch" class="text-gray-300">After-Event Merch Attach ($110)</label>
+                <span id="val-merch" class="mono font-semibold text-white">9%</span>
+              </div>
+              <input id="inp-merch" type="range" min="3" max="20" step="1" value="9" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-lead" class="text-gray-300">Dealer / Track Lead Fee (4% Conv)</label>
+                <span id="val-lead" class="mono font-semibold text-white">$65</span>
+              </div>
+              <input id="inp-lead" type="range" min="25" max="150" step="5" value="65" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs">
+                <label for="inp-oriane" class="text-gray-300">Oriane Videos Indexed / Mo</label>
+                <span id="val-oriane" class="mono font-semibold text-emerald-400">100k ($60)</span>
+              </div>
+              <input id="inp-oriane" type="range" min="20" max="500" step="20" value="100" class="mt-1.5 w-full cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 gap-4">
+          <div class="card-surface rounded-xl p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300">18-Month Revenue Mix &amp; Cash Balance (USD)</h3>
+              <span class="text-[11px] text-gray-400">Stacked Revenue vs. Runway</span>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="chart-revenue"></canvas>
+            </div>
+          </div>
+
+          <div class="card-surface rounded-xl p-4">
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300">Regional MAU Ramp: GCC Beachhead &rarr; NA &amp; Europe</h3>
+              <span class="text-[11px] text-gray-400">M1–M6 GCC | M7–M12 Reddit | M13–M18 Global</span>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="chart-mau"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Milestone P&L Table -->
+        <div class="card-surface overflow-hidden rounded-xl">
+          <div class="border-b border-white/10 px-4 py-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300">Milestone Unit Economics &amp; P&amp;L Snapshot</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-white/[0.03] text-gray-400">
+                <tr>
+                  <th class="px-4 py-2.5 font-medium">Metric</th>
+                  <th class="px-4 py-2.5 font-medium">Month 6 (GCC)</th>
+                  <th class="px-4 py-2.5 font-medium">Month 12 (Flywheel)</th>
+                  <th class="px-4 py-2.5 font-medium">Month 18 (Global)</th>
+                </tr>
+              </thead>
+              <tbody id="pnl-table-body" class="divide-y divide-white/5 text-gray-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: LIVE USER ACTIVITY SIMULATOR -->
+      <section id="panel-sim" class="space-y-4 lg:col-span-5">
+        <div class="card-surface rounded-xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Live User Activity Simulator</h2>
+              <p class="text-xs text-gray-400">Real-life scenarios: Tariq, Layla &amp; Omar driving CREST &amp; Revenue</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-sim-toggle" class="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition">
+                <i data-lucide="play" class="h-3.5 w-3.5"></i>
+                <span id="lbl-sim-toggle">Auto-Play</span>
+              </button>
+              <button id="btn-sim-step" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-gray-200 hover:bg-white/10 transition">
+                Step
+              </button>
+              <button id="btn-sim-reset" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-gray-400 hover:text-white transition">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Speed & Global Sim Counters -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-gray-400">Speed:</span>
+              <button class="speed-btn rounded bg-[#d5001c] px-2 py-0.5 font-semibold text-white" data-speed="2200">1x</button>
+              <button class="speed-btn rounded bg-white/10 px-2 py-0.5 text-gray-300" data-speed="1100">2x</button>
+              <button class="speed-btn rounded bg-white/10 px-2 py-0.5 text-gray-300" data-speed="450">5x</button>
+            </div>
+            <div class="flex items-center gap-3 mono">
+              <span class="text-gray-400">Purged Off-Brand: <strong id="sim-purged" class="text-rose-400">0</strong></span>
+              <span class="text-gray-400">Reddit Syncs: <strong id="sim-reddit" class="text-sky-400">0</strong></span>
+            </div>
+          </div>
+
+          <!-- Persona Cards -->
+          <div id="persona-cards" class="mt-4 space-y-3"></div>
+        </div>
+
+        <!-- Live Telemetry Event Log -->
+        <div class="card-surface rounded-xl p-4">
+          <div class="mb-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-300">Live Event Stream &amp; Monetization Feed</h3>
+            </div>
+            <span id="log-count" class="mono text-[11px] text-gray-400">0 events</span>
+          </div>
+          <div id="sim-log" class="custom-scroll max-h-80 space-y-2 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // ---------- STATE & GROUNDED CONSTANTS ----------
+    const ORIANE_COST_PER_VIDEO = 0.0006; // $60 per 100,000 videos
+    const BASE_FESTIVAL_VISITORS = 30000;
+    const GLOBAL_CLUB_MEMBERS = 240000;
+    const TOTAL_OFFICIAL_CLUBS = 700;
+
+    const PRESETS = {
+      conservative: { seed: 1.2, gcc: 25, global: 5, partsConv: 4.5, aov: 650, merch: 6, lead: 50, oriane: 60 },
+      base:         { seed: 1.5, gcc: 35, global: 10, partsConv: 6.5, aov: 850, merch: 9, lead: 65, oriane: 100 },
+      aggressive:   { seed: 2.2, gcc: 50, global: 18, partsConv: 9.5, aov: 1150, merch: 14, lead: 95, oriane: 250 }
+    };
+
+    const initialPersonas = () => ({
+      tariq: {
+        id: 'tariq',
+        name: 'Tariq Al-Mansoor',
+        city: 'Dubai, UAE',
+        car: '992 GT3',
+        rank: 'Enthusiast',
+        multiplier: 1.0,
+        crest: 120,
+        streak: 4,
+        otpVerified: false,
+        daysInactive: 0,
+        revGenerated: 0,
+        actionsCount: 0,
+        color: 'sky'
+      },
+      layla: {
+        id: 'layla',
+        name: 'Layla Al-Saud',
+        city: 'Riyadh, KSA',
+        car: '1991 964 Carrera',
+        rank: 'Enthusiast',
+        multiplier: 1.0,
+        crest: 185,
+        streak: 7,
+        otpVerified: false,
+        daysInactive: 0,
+        revGenerated: 0,
+        actionsCount: 0,
+        color: 'amber'
+      },
+      omar: {
+        id: 'omar',
+        name: 'Omar Haddad',
+        city: 'Abu Dhabi, UAE (45k IG)',
+        car: '911 Dakar / Media',
+        rank: 'Enthusiast',
+        multiplier: 1.0,
+        crest: 90,
+        streak: 12,
+        otpVerified: false,
+        daysInactive: 0,
+        revGenerated: 0,
+        actionsCount: 0,
+        color: 'rose'
+      }
+    });
+
+    let simState = {
+      running: false,
+      timer: null,
+      speedMs: 2200,
+      tick: 0,
+      orianeConfidence: 91.4,
+      purgedCount: 0,
+      redditSyncs: 0,
+      simRevenue: 0,
+      totalActions: 0,
+      personas: initialPersonas(),
+      logs: []
+    };
+
+    let revenueChart = null;
+    let mauChart = null;
+
+    // ---------- FORMATTERS ----------
+    const fmtUSD = (n) => {
+      if (!isFinite(n)) return '$0';
+      if (Math.abs(n) >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+      if (Math.abs(n) >= 1e3) return '$' + Math.round(n).toLocaleString();
+      return '$' + n.toFixed(0);
+    };
+    const fmtNum = (n) => (!isFinite(n) ? '0' : Math.round(n).toLocaleString());
+
+    // ---------- FINANCIAL MODEL ENGINE ----------
+    function getInputs() {
+      return {
+        seed: parseFloat(document.getElementById('inp-seed').value),
+        gccPct: parseFloat(document.getElementById('inp-gcc').value) / 100,
+        globalPct: parseFloat(document.getElementById('inp-global').value) / 100,
+        partsConv: parseFloat(document.getElementById('inp-parts-conv').value) / 100,
+        aov: parseFloat(document.getElementById('inp-aov').value),
+        merchPct: parseFloat(document.getElementById('inp-merch').value) / 100,
+        leadFee: parseFloat(document.getElementById('inp-lead').value),
+        orianeK: parseFloat(document.getElementById('inp-oriane').value)
+      };
+    }
+
+    function computeModel() {
+      const inp = getInputs();
+      // Update slider readouts
+      document.getElementById('val-seed').textContent = '$' + inp.seed.toFixed(2) + 'M';
+      document.getElementById('val-gcc').textContent = Math.round(inp.gccPct * 100) + '%';
+      document.getElementById('val-global').textContent = Math.round(inp.globalPct * 100) + '%';
+      document.getElementById('val-parts-conv').textContent = (inp.partsConv * 100).toFixed(1) + '%';
+      document.getElementById('val-aov').textContent = '$' + inp.aov;
+      document.getElementById('val-merch').textContent = Math.round(inp.merchPct * 100) + '%';
+      document.getElementById('val-lead').textContent = '$' + inp.leadFee;
+      document.getElementById('val-oriane').textContent = inp.orianeK + 'k ($' + Math.round(inp.orianeK * 1000 * ORIANE_COST_PER_VIDEO) + ')';
+
+      const gccTargetMAU = BASE_FESTIVAL_VISITORS * inp.gccPct * 1.45; // festival + PME owners
+      const globalTargetMAU = GLOBAL_CLUB_MEMBERS * inp.globalPct;
+
+      const months = [];
+      let cash = inp.seed * 1e6;
+      const baseOpex = 58000 + (inp.seed - 1.0) * 14000;
+
+      for (let m = 1; m <= 18; m++) {
+        // GCC ramp M1-M12, stabilizes M13-M18
+        let gccMAU = 0;
+        if (m <= 6) {
+          gccMAU = gccTargetMAU * (0.28 + 0.72 * (m / 6));
+        } else if (m <= 12) {
+          gccMAU = gccTargetMAU * (1 + 0.065 * (m - 6));
+        } else {
+          gccMAU = gccTargetMAU * (1.39 + 0.03 * (m - 12));
+        }
+
+        // Global expansion starts M11 pilot, ramps M13-M18
+        let globalMAU = 0;
+        if (m >= 11 && m <= 12) {
+          globalMAU = globalTargetMAU * 0.08 * (m - 10);
+        } else if (m >= 13) {
+          globalMAU = globalTargetMAU * (0.16 + 0.84 * ((m - 12) / 6));
+        }
+
+        const totalMAU = gccMAU + globalMAU;
+        const activeClubs = Math.min(TOTAL_OFFICIAL_CLUBS, Math.round(35 + (m <= 12 ? m * 3 : 36 + (m - 12) * 32)));
+
+        // Monthly monetization
+        const oemGMV = totalMAU * inp.partsConv * inp.aov * 0.25; // 25% of monthly MAU buy in a given month
+        const oemRev = oemGMV * 0.08; // 8% affiliate take rate
+        const merchRev = totalMAU * inp.merchPct * 110 * 0.16; // 16% monthly purchase cadence
+        const leadsCount = totalMAU * 0.04; // 4% qualified dealer/track lead rate
+        const leadRev = leadsCount * inp.leadFee;
+        const clubSaasRev = activeClubs * 150; // $150/mo club + telemetry tier
+
+        const totalRev = oemRev + merchRev + leadRev + clubSaasRev;
+        const orianeCost = inp.orianeK * 1000 * ORIANE_COST_PER_VIDEO;
+        const merchCogs = merchRev * 0.55;
+        const infraCogs = totalMAU * 0.04;
+        const totalCogs = orianeCost + merchCogs + infraCogs;
+        const grossProfit = totalRev - totalCogs;
+        const grossMargin = totalRev > 0 ? (grossProfit / totalRev) * 100 : 0;
+
+        // Scaling GTM opex slightly in global phase
+        const opex = baseOpex + (m >= 13 ? 18000 : 0);
+        const netCashFlow = grossProfit - opex;
+        cash = Math.max(0, cash + netCashFlow);
+
+        months.push({
+          m,
+          label: 'M' + m,
+          gccMAU,
+          globalMAU,
+          totalMAU,
+          leadsCount,
+          oemGMV,
+          oemRev,
+          merchRev,
+          leadRev,
+          clubSaasRev,
+          totalRev,
+          totalCogs,
+          grossMargin,
+          cash
+        });
+      }
+
+      const m6 = months[5];
+      const m12 = months[11];
+      const m18 = months[17];
+
+      // Update Top KPIs
+      const m18ARR = m18.totalRev * 12;
+      const m6ARR = m6.totalRev * 12;
+      const growthPct = m6ARR > 0 ? ((m18ARR - m6ARR) / m6ARR) * 100 : 0;
+      document.getElementById('kpi-arr').textContent = fmtUSD(m18ARR);
+      document.getElementById('kpi-arr-sub').textContent = '+' + Math.round(growthPct) + '% ARR growth vs M6';
+      document.getElementById('kpi-mau').textContent = fmtNum(m18.totalMAU);
+      document.getElementById('kpi-mau-sub').textContent = `${fmtNum(m18.gccMAU)} GCC • ${fmtNum(m18.globalMAU)} NA/EU`;
+      document.getElementById('kpi-margin').textContent = m18.grossMargin.toFixed(1) + '%';
+      document.getElementById('kpi-cash-sub').textContent = `M18 Cash: ${fmtUSD(m18.cash)}`;
+
+      // Update Table
+      const tbody = document.getElementById('pnl-table-body');
+      const rows = [
+        ['Active Users (MAU)', fmtNum(m6.totalMAU), fmtNum(m12.totalMAU), fmtNum(m18.totalMAU)],
+        ['Qualified Dealer/Track Leads', fmtNum(m6.leadsCount), fmtNum(m12.leadsCount), fmtNum(m18.leadsCount)],
+        ['Monthly OEM Parts GMV', fmtUSD(m6.oemGMV), fmtUSD(m12.oemGMV), fmtUSD(m18.oemGMV)],
+        ['Total Monthly Revenue', fmtUSD(m6.totalRev), fmtUSD(m12.totalRev), fmtUSD(m18.totalRev)],
+        ['Gross Margin %', m6.grossMargin.toFixed(1) + '%', m12.grossMargin.toFixed(1) + '%', m18.grossMargin.toFixed(1) + '%'],
+        ['Ending Cash Balance', fmtUSD(m6.cash), fmtUSD(m12.cash), fmtUSD(m18.cash)]
+      ];
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-white/[0.02]">
+          <td class="px-4 py-2.5 font-medium text-gray-300">${r[0]}</td>
+          <td class="mono px-4 py-2.5">${r[1]}</td>
+          <td class="mono px-4 py-2.5">${r[2]}</td>
+          <td class="mono px-4 py-2.5 font-semibold text-white">${r[3]}</td>
+        </tr>
+      `).join('');
+
+      updateCharts(months);
+    }
+
+    function updateCharts(months) {
+      const labels = months.map(x => x.label);
+
+      if (revenueChart) revenueChart.destroy();
+      const ctxRev = document.getElementById('chart-revenue').getContext('2d');
+      revenueChart = new Chart(ctxRev, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'OEM Parts Affiliate', data: months.map(x => Math.round(x.oemRev)), backgroundColor: '#d5001c', stack: 'rev' },
+            { label: 'After-Event Merch', data: months.map(x => Math.round(x.merchRev)), backgroundColor: '#c9a227', stack: 'rev' },
+            { label: 'Dealer & Track Leads', data: months.map(x => Math.round(x.leadRev)), backgroundColor: '#10b981', stack: 'rev' },
+            { label: 'Club SaaS & Telemetry', data: months.map(x => Math.round(x.clubSaasRev)), backgroundColor: '#38bdf8', stack: 'rev' },
+            {
+              label: 'Cash Balance',
+              data: months.map(x => Math.round(x.cash)),
+              type: 'line',
+              borderColor: '#f3f4f6',
+              backgroundColor: 'rgba(243,244,246,0.1)',
+              borderWidth: 2,
+              pointRadius: 2,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#9ca3af', boxWidth: 10, font: { size: 11 } } }
+          },
+          scales: {
+            x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+            y: {
+              stacked: true,
+              ticks: { color: '#9ca3af', font: { size: 10 }, callback: v => '$' + (v / 1000).toFixed(0) + 'k' },
+              grid: { color: 'rgba(255,255,255,0.06)' }
+            },
+            y1: {
+              position: 'right',
+              ticks: { color: '#e5e7eb', font: { size: 10 }, callback: v => '$' + (v / 1e6).toFixed(1) + 'M' },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+
+      if (mauChart) mauChart.destroy();
+      const ctxMau = document.getElementById('chart-mau').getContext('2d');
+      mauChart = new Chart(ctxMau, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'GCC Beachhead MAU',
+              data: months.map(x => Math.round(x.gccMAU)),
+              borderColor: '#d5001c',
+              backgroundColor: 'rgba(213, 0, 28, 0.18)',
+              fill: true,
+              tension: 0.35
+            },
+            {
+              label: 'NA & Europe Expansion MAU',
+              data: months.map(x => Math.round(x.globalMAU)),
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.18)',
+              fill: true,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#9ca3af', boxWidth: 10, font: { size: 11 } } }
+          },
+          scales: {
+            x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+            y: {
+              stacked: true,
+              ticks: { color: '#9ca3af', font: { size: 10 }, callback: v => (v / 1000).toFixed(0) + 'k' },
+              grid: { color: 'rgba(255,255,255,0.06)' }
+            }
+          }
+        }
+      });
+    }
+
+    // ---------- USER ACTIVITY SIMULATOR ENGINE ----------
+    const SCENARIO_ACTIONS = {
+      tariq_part: () => {
+        const p = simState.personas.tariq;
+        const crestGain = Math.round(10 * p.multiplier);
+        p.crest += crestGain;
+        p.revGenerated += 68;
+        p.actionsCount += 1;
+        simState.simRevenue += 68;
+        addLog('Tariq', '992 GT3', `Tapped OEM Part #992-827-933-A from GT3 Short ($850 GMV → $68 affiliate rev)`, `+${crestGain} CREST`, 'emerald');
+      },
+      tariq_url: () => {
+        const p = simState.personas.tariq;
+        const crestGain = Math.round(15 * p.multiplier);
+        p.crest += crestGain;
+        p.actionsCount += 1;
+        simState.orianeConfidence = Math.min(99.8, +(simState.orianeConfidence + 0.4).toFixed(1));
+        addLog('Tariq', 'Oriane AI', `Submitted Jebel Jais IG Reel URL → Oriane Retina verified 992 chassis ($0.0006 cost)`, `+${crestGain} CREST`, 'sky');
+      },
+      tariq_flag: () => {
+        const p = simState.personas.tariq;
+        const crestGain = Math.round(10 * p.multiplier);
+        p.crest += crestGain;
+        p.actionsCount += 1;
+        simState.purgedCount += 1;
+        simState.orianeConfidence = Math.min(99.8, +(simState.orianeConfidence + 0.8).toFixed(1));
+        addLog('Tariq', 'RLHF Filter', `Flagged off-brand supercar clip → Permanently purged; Oriane Sort Confidence ↑ ${simState.orianeConfidence}%`, `+${crestGain} CREST`, 'rose');
+      },
+      layla_scrape: () => {
+        const p = simState.personas.layla;
+        const crestGain = Math.round(25 * p.multiplier);
+        p.crest += crestGain;
+        p.revGenerated += 33.6;
+        p.actionsCount += 1;
+        simState.redditSyncs += 1;
+        simState.simRevenue += 33.6;
+        addLog('Layla', 'r/ApexIconsPorsche', `Scraped & tagged OEM #964-505-983-00 lip → Auto-synced to moderated Sub-Reddit ($420 GMV)`, `+${crestGain} CREST`, 'sky');
+      },
+      layla_task: () => {
+        const p = simState.personas.layla;
+        const crestGain = Math.round(20 * p.multiplier);
+        p.crest += crestGain;
+        p.streak += 1;
+        p.actionsCount += 1;
+        addLog('Layla', 'Garage Tasks', `Checked off 964 front lip install checklist → Streak ${p.streak}d`, `+${crestGain} CREST`, 'amber');
+      },
+      layla_merch: () => {
+        const p = simState.personas.layla;
+        if (p.crest < 120) {
+          p.crest += 40;
+          addLog('Layla', 'After-Event Merch', `Needed 120 CREST for 15% Merch discount — earned +40 CREST bonus from Garage Passport`, `+40 CREST`, 'amber');
+          return;
+        }
+        p.crest -= 120;
+        p.revGenerated += 110;
+        p.actionsCount += 1;
+        simState.simRevenue += 110;
+        addLog('Layla', 'After-Event Merch', `Redeemed 120 CREST for 15% off Icons Bookazine + 911 Dakar 1:43 ($110 order)`, `-120 CREST`, 'emerald');
+      },
+      omar_otp: () => {
+        const p = simState.personas.omar;
+        p.otpVerified = true;
+        p.daysInactive = 0;
+        p.rank = 'Creator';
+        p.multiplier = 1.25;
+        p.actionsCount += 1;
+        addLog('Omar', 'DM OTP Auth', `Verified 6-digit Instagram DM OTP → Unlocked Creator Badge (1.25x CREST, 30-day active rule armed)`, `1.25x`, 'sky');
+      },
+      omar_moment: () => {
+        const p = simState.personas.omar;
+        if (!p.otpVerified) SCENARIO_ACTIONS.omar_otp();
+        p.daysInactive = 0;
+        const crestGain = Math.round(30 * p.multiplier);
+        p.crest += crestGain;
+        p.actionsCount += 1;
+        addLog('Omar', '#IconicToMe', `Posted Adventure Camp clip → Reset 30-day Creator timer & drove 350+ views`, `+${crestGain} CREST`, 'amber');
+      },
+      omar_rsvp: () => {
+        const p = simState.personas.omar;
+        if (!p.otpVerified) SCENARIO_ACTIONS.omar_otp();
+        p.daysInactive = 0;
+        p.rank = 'Creator Enthusiast ★';
+        p.multiplier = 1.5;
+        const leadFee = parseFloat(document.getElementById('inp-lead').value) || 65;
+        const leadValue = 50 * leadFee;
+        const crestGain = Math.round(50 * p.multiplier);
+        p.crest += crestGain;
+        p.revGenerated += leadValue;
+        p.actionsCount += 1;
+        simState.simRevenue += leadValue;
+        addLog('Omar', 'Event Locator', `Drove 50 Club RSVPs via Yas Marina invite link (${fmtUSD(leadValue)} Lead Value) → Promoted to Creator Enthusiast ★`, `1.5x`, 'emerald');
+      },
+      omar_void: () => {
+        const p = simState.personas.omar;
+        p.daysInactive = 31;
+        p.otpVerified = false;
+        p.rank = 'Enthusiast';
+        p.multiplier = 1.0;
+        p.actionsCount += 1;
+        addLog('Omar', '30-Day Rule', `Simulated 31 days without Porsche post → Creator badge voided back to Enthusiast (1.0x)`, `VOIDED`, 'rose');
+      }
+    };
+
+    const AUTO_SEQUENCE = [
+      'tariq_part', 'tariq_url', 'omar_otp', 'layla_scrape',
+      'tariq_flag', 'layla_task', 'omar_moment', 'omar_rsvp', 'layla_merch'
+    ];
+
+    function addLog(actor, tag, text, badge, tone) {
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      simState.logs.unshift({ actor, tag, text, badge, tone, time });
+      if (simState.logs.length > 40) simState.logs.pop();
+      simState.totalActions += 1;
+      renderSimulator();
+    }
+
+    function runAction(actionKey) {
+      if (SCENARIO_ACTIONS[actionKey]) {
+        SCENARIO_ACTIONS[actionKey]();
+      }
+    }
+
+    function stepAutoSim() {
+      const key = AUTO_SEQUENCE[simState.tick % AUTO_SEQUENCE.length];
+      simState.tick += 1;
+      runAction(key);
+    }
+
+    function renderSimulator() {
+      document.getElementById('kpi-sim-rev').textContent = fmtUSD(simState.simRevenue);
+      document.getElementById('kpi-oriane-conf').textContent = simState.orianeConfidence.toFixed(1) + '% Sort Conf';
+      document.getElementById('kpi-sim-sub').textContent = `${simState.totalActions} simulated actions`;
+      document.getElementById('sim-purged').textContent = simState.purgedCount;
+      document.getElementById('sim-reddit').textContent = simState.redditSyncs;
+      document.getElementById('log-count').textContent = `${simState.logs.length} events`;
+
+      const personaButtons = {
+        tariq: [
+          { key: 'tariq_part', label: 'Tap OEM #992-827-933-A' },
+          { key: 'tariq_url', label: 'Submit IG URL (Oriane)' },
+          { key: 'tariq_flag', label: 'Flag Non-Porsche' }
+        ],
+        layla: [
+          { key: 'layla_scrape', label: 'Scrape #964-505-983-00 → Reddit' },
+          { key: 'layla_task', label: 'Complete Garage Task' },
+          { key: 'layla_merch', label: 'Redeem Merch' }
+        ],
+        omar: [
+          { key: 'omar_otp', label: 'Verify DM OTP' },
+          { key: 'omar_moment', label: 'Post #IconicToMe' },
+          { key: 'omar_rsvp', label: 'Drive 50 Club RSVPs' },
+          { key: 'omar_void', label: 'Test 31d Void' }
+        ]
+      };
+
+      const container = document.getElementById('persona-cards');
+      container.innerHTML = Object.values(simState.personas).map(p => {
+        const rankStyle = p.rank.includes('Creator Enthusiast')
+          ? 'border-[#c9a227]/50 bg-[#c9a227]/15 text-[#e5c158]'
+          : p.rank === 'Creator'
+          ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+          : 'border-white/15 bg-white/5 text-gray-300';
+
+        const btns = personaButtons[p.id].map(b => `
+          <button class="persona-action-btn rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-gray-200 hover:border-[#d5001c]/60 hover:bg-[#d5001c]/15 transition" data-action="${b.key}">
+            ${b.label}
+          </button>
+        `).join('');
+
+        return `
+          <div class="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-white text-sm">${p.name}</span>
+                  <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold ${rankStyle}">${p.rank} (${p.multiplier}x)</span>
+                </div>
+                <div class="text-[11px] text-gray-400 mt-0.5">${p.city} &bull; ${p.car}</div>
+              </div>
+              <div class="text-right mono">
+                <div class="text-xs font-bold text-[#e5c158]">${p.crest} CREST</div>
+                <div class="text-[10px] text-emerald-400">Impact: ${fmtUSD(p.revGenerated)}</div>
+              </div>
+            </div>
+            <div class="mt-2.5 flex flex-wrap gap-1.5">${btns}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Attach listeners to newly rendered persona buttons
+      container.querySelectorAll('.persona-action-btn').forEach(btn => {
+        btn.addEventListener('click', () => runAction(btn.dataset.action));
+      });
+
+      // Render log
+      const logBox = document.getElementById('sim-log');
+      if (simState.logs.length === 0) {
+        logBox.innerHTML = `<div class="rounded-lg border border-dashed border-white/10 p-4 text-center text-gray-500">Click <strong>Auto-Play</strong>, <strong>Step</strong>, or any persona action above to simulate live user telemetry.</div>`;
+      } else {
+        const badgeColors = {
+          emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+        };
+        logBox.innerHTML = simState.logs.map(l => `
+          <div class="rounded-lg border border-white/5 bg-white/[0.025] p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-white">${l.actor}</span>
+                <span class="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-gray-300">${l.tag}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="mono rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badgeColors[l.tone] || badgeColors.sky}">${l.badge}</span>
+                <span class="mono text-[10px] text-gray-500">${l.time}</span>
+              </div>
+            </div>
+            <p class="mt-1 text-gray-300 leading-relaxed">${l.text}</p>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ---------- CONTROLS & INIT ----------
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        document.getElementById('inp-seed').value = p.seed;
+        document.getElementById('inp-gcc').value = p.gcc;
+        document.getElementById('inp-global').value = p.global;
+        document.getElementById('inp-parts-conv').value = p.partsConv;
+        document.getElementById('inp-aov').value = p.aov;
+        document.getElementById('inp-merch').value = p.merch;
+        document.getElementById('inp-lead').value = p.lead;
+        document.getElementById('inp-oriane').value = p.oriane;
+
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.className = 'preset-btn rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-gray-300 hover:bg-white/10';
+        });
+        btn.className = 'preset-btn rounded-lg border border-[#d5001c] bg-[#d5001c]/20 px-2.5 py-1 text-xs font-semibold text-white';
+        computeModel();
+      });
+    });
+
+    ['inp-seed', 'inp-gcc', 'inp-global', 'inp-parts-conv', 'inp-aov', 'inp-merch', 'inp-lead', 'inp-oriane'].forEach(id => {
+      document.getElementById(id).addEventListener('input', computeModel);
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.view;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn rounded-md px-3 py-1.5 text-xs font-semibold text-gray-400 hover:text-white transition';
+        });
+        btn.className = 'tab-btn rounded-md bg-[#d5001c] px-3 py-1.5 text-xs font-semibold text-white transition';
+
+        const fin = document.getElementById('panel-finance');
+        const sim = document.getElementById('panel-sim');
+        if (view === 'split') {
+          fin.className = 'space-y-4 lg:col-span-7';
+          sim.className = 'space-y-4 lg:col-span-5';
+        } else if (view === 'finance') {
+          fin.className = 'space-y-4 lg:col-span-12';
+          sim.className = 'hidden';
+        } else {
+          fin.className = 'hidden';
+          sim.className = 'space-y-4 lg:col-span-12';
+        }
+      });
+    });
+
+    document.getElementById('btn-sim-toggle').addEventListener('click', () => {
+      simState.running = !simState.running;
+      const lbl = document.getElementById('lbl-sim-toggle');
+      const btn = document.getElementById('btn-sim-toggle');
+      if (simState.running) {
+        lbl.textContent = 'Pause';
+        btn.classList.replace('bg-emerald-600', 'bg-amber-600');
+        btn.classList.replace('hover:bg-emerald-500', 'hover:bg-amber-500');
+        if (simState.timer) clearInterval(simState.timer);
+        stepAutoSim();
+        simState.timer = setInterval(stepAutoSim, simState.speedMs);
+      } else {
+        lbl.textContent = 'Auto-Play';
+        btn.classList.replace('bg-amber-600', 'bg-emerald-600');
+        btn.classList.replace('hover:bg-amber-500', 'hover:bg-emerald-500');
+        if (simState.timer) clearInterval(simState.timer);
+      }
+    });
+
+    document.getElementById('btn-sim-step').addEventListener('click', stepAutoSim);
+
+    document.getElementById('btn-sim-reset').addEventListener('click', () => {
+      if (simState.timer) clearInterval(simState.timer);
+      simState = {
+        running: false,
+        timer: null,
+        speedMs: simState.speedMs,
+        tick: 0,
+        orianeConfidence: 91.4,
+        purgedCount: 0,
+        redditSyncs: 0,
+        simRevenue: 0,
+        totalActions: 0,
+        personas: initialPersonas(),
+        logs: []
+      };
+      document.getElementById('lbl-sim-toggle').textContent = 'Auto-Play';
+      const btn = document.getElementById('btn-sim-toggle');
+      btn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+      btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+      renderSimulator();
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        simState.speedMs = parseInt(btn.dataset.speed, 10);
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn rounded bg-white/10 px-2 py-0.5 text-gray-300';
+        });
+        btn.className = 'speed-btn rounded bg-[#d5001c] px-2 py-0.5 font-semibold text-white';
+        if (simState.running) {
+          clearInterval(simState.timer);
+          simState.timer = setInterval(stepAutoSim, simState.speedMs);
+        }
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      computeModel();
+      // Seed 2 initial realistic events so the stream opens rich
+      runAction('tariq_part');
+      runAction('omar_otp');
+    });
+  </script>
+</body>
+</html>
